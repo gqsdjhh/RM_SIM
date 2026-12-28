@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RM 27 · 哨兵仿真台</title>
+  <style>
+    :root {
+      --r: #db3e42;
+      --b: #236bd8;
+      --ink: #172335;
+      --dim: #627084;
+      --line: #dee5ec;
+      --green: #008168;
+      --mono: "Maple Mono NF CN", "DejaVu Sans Mono", monospace;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font:
+        14px/1.45 "Noto Sans CJK SC",
+        "Microsoft YaHei",
+        sans-serif;
+      background: #edf1f5;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #d6dee6;
+      background: white;
+      border-radius: 6px;
+      height: 34px;
+      min-width: 0;
+      padding: 0 10px;
+    }
+    button,
+    select,
+    input[type="checkbox"] {
+      cursor: pointer;
+    }
+    button {
+      font-weight: 550;
+      white-space: nowrap;
+    }
+    button:hover {
+      background: #f1f5f9;
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    button:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    input:focus,
+    select:focus {
+      outline: 2px solid #77accf;
+    }
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h2 {
+      font-size: 16px;
+      font-weight: 750;
+    }
+    h3 {
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .line,
+    .bar,
+    header,
+    .brand,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .line,
+    .bar,
+    header {
+      justify-content: space-between;
+    }
+    .row > * {
+      flex: 1;
+    }
+    .bar {
+      padding: 14px 15px;
+      border-bottom: 1px solid var(--line);
+    }
+    header {
+      background: #142031;
+      color: white;
+      padding: 0 20px;
+      height: 66px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.6px;
+    }
+    .brand b {
+      font: bold italic 22px var(--mono);
+      letter-spacing: -1.6px;
+    }
+    .brand svg {
+      width: 32px;
+    }
+    .brand i {
+      width: 1px;
+      height: 20px;
+      background: #526070;
+      margin: 0 6px;
+    }
+    header button,
+    header select {
+      border-color: #455164;
+      background: #213043;
+      color: #edf4fb;
+      height: 36px;
+      font-size: 13px;
+    }
+    header option {
+      background: #192738;
+    }
+    header button:hover {
+      background: #354961;
+    }
+    header .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #reset svg {
+      vertical-align: -2px;
+    }
+    #play {
+      background: #63e0bc;
+      border-color: #63e0bc;
+      color: #102b2b;
+      width: 88px;
+      font-size: 14px;
+    }
+    #play.on {
+      background: #ffd595;
+      border-color: #ffd595;
+    }
+    #online {
+      font-size: 12px;
+      color: #b6c5d8;
+      font-weight: 400;
+      padding-left: 12px;
+    }
+    #online:before,
+    .live:before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: #3ec59e;
+    }
+    #online.off:before {
+      background: #ef7556;
+    }
+    main {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: clamp(212px, 17vw, 282px) minmax(0, 1fr) clamp(267px, 20vw, 330px);
+      gap: 14px;
+      max-width: 2050px;
+      margin: auto;
+      align-items: stretch;
+      min-height: calc(100vh - 66px);
+    }
+    .panel {
+      background: white;
+      border: 1px solid #dce3ea;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px #1e314306;
+      overflow: hidden;
+    }
+    .dim,
+    small {
+      color: var(--dim);
+      font-size: 12px;
+    }
+    .num,
+    .num input,
+    .num b,
+    time {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    #left,
+    #right,
+    #center,
+    #matchLog {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    #left {
+      gap: 12px;
+    }
+    #matchLog {
+      flex: 1;
+    }
+    #strategies {
+      padding: 13px 14px;
+    }
+    .strategyChoices {
+      display: grid;
+      gap: 9px;
+      margin: 12px 0 8px;
+    }
+    .strategyChoices label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 9px;
+      border-radius: 6px;
+      background: var(--pale);
+      color: var(--color);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .strategyChoices select {
+      flex: 1;
+      color: var(--ink);
+      font-weight: 500;
+      border-color: var(--line);
+    }
+    .strategyChoices select:disabled {
+      background: #f7f9fb;
+      color: #47566b;
+      opacity: 1;
+      cursor: default;
+    }
+    .caption {
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: #8090a2;
+    }
+    .tabs {
+      display: flex;
+      padding: 3px;
+      background: #edf1f5;
+      border-radius: 8px;
+      gap: 3px;
+    }
+    .tabs button {
+      flex: 1;
+      background: transparent;
+      border: 0;
+      color: #566479;
+      height: 29px;
+      font-size: 13px;
+      padding: 0 5px;
+    }
+    .tabs button.active {
+      background: #fff;
+      color: #1a293b;
+      box-shadow: 0 1px 3px #15283916;
+    }
+    .filters {
+      margin: 13px 12px 6px;
+    }
+    .filters button {
+      padding: 0;
+    }
+    .logsWrap {
+      position: relative;
+      flex: 1;
+      min-height: 220px;
+    }
+    #logs {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      padding: 0 14px 5px;
+      scrollbar-width: thin;
+    }
+    .event {
+      padding: 10px 0;
+      border-bottom: 1px solid #edf1f5;
+      font-size: 12.5px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .event > div {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .event strong {
+      font-size: 11px;
+      color: #5a6e87;
+    }
+    .event time {
+      font-size: 11px;
+      color: #788499;
+    }
+    .event .hit,
+    .event .down {
+      color: var(--r);
+    }
+    .event .zone,
+    .event .supply {
+      color: var(--green);
+    }
+    .event .miss {
+      color: #7b8492;
+    }
+    .event .decision,
+    #decision {
+      color: #1561ae;
+    }
+    .bottom {
+      padding: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .flat {
+      font-size: 12px;
+      height: 28px;
+      padding: 0 8px;
+      background: #f6f9fc;
+    }
+    .stat {
+      margin-top: 9px;
+    }
+    .stat b {
+      font-size: 14px;
+    }
+    #center {
+      gap: 12px;
+    }
+    .score {
+      display: grid;
+      grid-template-columns: 1fr clamp(112px, 10vw, 170px) 1fr;
+      align-items: center;
+      position: relative;
+      min-height: 110px;
+    }
+    .side {
+      padding: 13px 18px;
+    }
+    .R {
+      --color: var(--r);
+      --pale: #fff0ef;
+    }
+    .B {
+      --color: var(--b);
+      --pale: #edf5ff;
+    }
+    .side.R {
+      border-left: 4px solid var(--r);
+      background: linear-gradient(90deg, #fff5f4, white);
+    }
+    .side.B {
+      border-right: 4px solid var(--b);
+      background: linear-gradient(-90deg, #f0f6ff, white);
+    }
+    .scoreLabel {
+      color: var(--color);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .scoreLabel em {
+      font-style: normal;
+      font-size: 12px;
+      color: var(--dim);
+      margin-left: auto;
+      font-weight: 400;
+    }
+    .scoreLabel b {
+      font: 700 25px/1 var(--mono);
+    }
+    .metric {
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      margin-top: 8px;
+      gap: 7px;
+    }
+    .metric span {
+      width: 38px;
+    }
+    .track {
+      flex: 1;
+      min-width: 5px;
+      background: #e7edf2;
+      border-radius: 2px;
+      height: 6px;
+      overflow: hidden;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      background: var(--color);
+    }
+    .metric b {
+      font: 600 13px var(--mono);
+      width: 47px;
+      text-align: right;
+    }
+    #clock {
+      text-align: center;
+    }
+    #time {
+      font: bold clamp(26px, 2.45vw, 42px) var(--mono);
+      letter-spacing: -1.5px;
+    }
+    #phase {
+      color: #8d5a10;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    #phase.live {
+      color: var(--green);
+    }
+    .arena {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .arena .bar {
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--dim);
+      border: 0;
+    }
+    .arena h2 {
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .options {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .options label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .options input,
+    input[type="checkbox"] {
+      appearance: auto;
+      margin: 0;
+      width: 14px;
+      height: 14px;
+      accent-color: #1c716a;
+    }
+    .fieldWrap {
+      flex: 1;
+      display: grid;
+      background: #e7edf1;
+      align-items: center;
+      position: relative;
+    }
+    #field {
+      width: 100%;
+      display: block;
+      aspect-ratio: 28/15;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #result {
+      position: absolute;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #142031ed;
+      color: white;
+      font-size: 19px;
+      font-weight: 600;
+      padding: 14px 28px;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--dim);
+      padding: 10px 13px;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sample {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 1.5px dashed var(--r);
+      border-radius: 50%;
+      background: #ffe8e5;
+    }
+    .sample.supply {
+      border-radius: 1px;
+      background: #d9f5ec;
+      border-color: #168264;
+    }
+    .sample.wall {
+      background: #455569;
+      border: none;
+      border-radius: 1px;
+    }
+    .sample.goal {
+      width: 10px;
+      height: 10px;
+      border: 2px solid #40536a;
+      background: transparent;
+      border-radius: 1px;
+      transform: rotate(45deg);
+    }
+    .zones {
+      padding: 13px 15px 16px;
+    }
+    .zones .line {
+      margin-bottom: 12px;
+    }
+    .zoneGrid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 17px;
+    }
+    .zone {
+      font-size: 12px;
+      color: var(--dim);
+    }
+    .zone b {
+      display: block;
+      font-size: 13px;
+      color: var(--ink);
+      margin-bottom: 5px;
+    }
+    .zone .track {
+      margin: 6px 0;
+      height: 5px;
+    }
+    .zone em {
+      font-style: normal;
+      color: var(--color);
+      font-weight: bold;
+    }
+    .zone .num {
+      float: right;
+      font-size: 11px;
+    }
+    .zone .track i {
+      opacity: 0.88;
+    }
+    .ztitle {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    #right .bar {
+      padding: 13px 14px;
+    }
+    #team {
+      width: 126px;
+    }
+    #mode {
+      width: 100%;
+    }
+    #right .active.R,
+    #right .active.B {
+      color: var(--color);
+    }
+    #units {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    #units button {
+      height: auto;
+      padding: 10px 9px;
+      text-align: left;
+    }
+    #units button.selected {
+      background: var(--pale);
+      border-color: var(--color);
+      box-shadow: inset 0 0 0 0.5px var(--color);
+    }
+    #units b {
+      font-size: 14px;
+    }
+    #units small {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      margin: 6px 0;
+    }
+    .badge {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      background: var(--color);
+      color: white;
+      font: bold 14px var(--mono);
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .editor {
+      padding: 12px 15px;
+      border-top: 1px solid var(--line);
+    }
+    .editor .line {
+      margin-bottom: 11px;
+    }
+    .editor input[type="number"] {
+      font: 14px var(--mono);
+      width: 100%;
+      margin-top: 5px;
+      padding: 0 7px;
+      height: 32px;
+    }
+    .editor label {
+      display: block;
+      font-size: 12px;
+      color: var(--dim);
+      min-width: 0;
+    }
+    .editor .row {
+      margin: 9px 0;
+    }
+    .editor select {
+      width: 100%;
+      font-size: 13px;
+    }
+    .editor .check {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .check input {
+      flex: none;
+    }
+    .primary {
+      background: var(--ink);
+      color: white;
+      border-color: var(--ink);
+      font-size: 13px;
+    }
+    .primary:hover {
+      background: #334960;
+    }
+    .editor .controls {
+      margin-top: 12px;
+    }
+    .readout {
+      background: #f2f5f8;
+      border-radius: 6px;
+      padding: 10px 11px;
+      margin-top: 11px;
+      line-height: 1.8;
+      color: #40536a;
+      font-size: 12px;
+    }
+    .readout .line {
+      margin: 0;
+    }
+    .readout b {
+      font-weight: 600;
+    }
+    .rightFoot {
+      padding: 12px 15px;
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      line-height: 1.9;
+      color: var(--dim);
+    }
+    .warning {
+      color: #b65e00;
+      font-size: 12px;
+    }
+    .tip {
+      font-size: 12px;
+      margin-top: 8px;
+      color: #526479;
+    }
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 11px 20px;
+      max-width: 85vw;
+      background: #152236;
+      color: white;
+      border-radius: 7px;
+      box-shadow: 0 4px 12px #112a4333;
+      z-index: 5;
+    }
+    .hide,
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 1180px) {
+      main {
+        grid-template-columns: 198px minmax(0, 1fr) 252px;
+        padding: 8px;
+        gap: 8px;
+      }
+      .side {
+        padding: 12px 9px;
+      }
+      .legend {
+        font-size: 11px;
+      }
+      .zoneGrid {
+        gap: 10px;
+      }
+      .zone .num {
+        float: none;
+        display: block;
+      }
+      .zone b {
+        font-size: 12px;
+      }
+      .brand {
+        font-size: 16px;
+      }
+      .brand b {
+        font-size: 19px;
+      }
+      #online {
+        font-size: 11px;
+      }
+      .scoreLabel {
+        font-size: 14px;
+      }
+      .arena .options {
+        gap: 8px;
+      }
+      .editor {
+        padding: 11px;
+      }
+    }
+    @media (max-width: 990px) {
+      main {
+        grid-template-columns: minmax(0, 1fr) 254px;
+        min-height: auto;
+      }
+      #left {
+        display: contents;
+      }
+      #strategies,
+      #matchLog {
+        grid-column: 1/-1;
+      }
+      #strategies {
+        order: -1;
+      }
+      .strategyChoices {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #matchLog {
+        order: 1;
+      }
+      .logsWrap {
+        min-height: 200px;
+      }
+      #online,
+      .brand b,
+      .brand i {
+        display: none;
+      }
+      .score {
+        grid-template-columns: 1fr 96px 1fr;
+      }
+      .brand {
+        font-size: 14px;
+      }
+      header {
+        padding: 0 10px;
+      }
+      .row {
+        gap: 6px;
+      }
+    }
+    @media (max-width: 730px) {
+      main {
+        display: flex;
+        flex-direction: column;
+      }
+      .strategyChoices label {
+        gap: 4px;
+        padding-left: 5px;
+      }
+      .strategyChoices select {
+        padding: 0 4px;
+      }
+      header {
+        height: auto;
+        align-items: stretch;
+        flex-direction: column;
+        padding: 10px;
+      }
+      .controls {
+        flex-wrap: wrap;
+      }
+      .controls > * {
+        flex: auto;
+      }
+      #online {
+        display: block;
+      }
+      .zoneGrid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .zone .num {
+        float: right;
+      }
+      .arena .options,
+      .legend,
+      .side .metric {
+        font-size: 11px;
+      }
+      .metric span {
+        width: auto;
+      }
+      .scoreLabel em {
+        font-size: 11px;
+      }
+      .scoreLabel {
+        gap: 3px;
+        font-size: 12px;
+      }
+      .scoreLabel b {
+        font-size: 18px;
+      }
+      .score {
+        grid-template-columns: minmax(0, 1fr) 77px minmax(0, 1fr);
+      }
+      #time {
+        font-size: 23px;
+      }
+      .score .side {
+        padding: 9px 5px;
+      }
+      .arena .bar {
+        flex-wrap: wrap;
+      }
+      .side .metric {
+        gap: 3px;
+      }
+      .side .metric b {
+        font-size: 11px;
+        width: 35px;
+      }
+    }
+
+    @media (min-width: 991px) and (max-height: 940px) {
+      header {
+        height: 58px;
+      }
+      main {
+        min-height: calc(100vh - 58px);
+        gap: 12px;
+        padding: 12px;
+      }
+      #center {
+        gap: 10px;
+      }
+      .editor {
+        padding: 10px 14px;
+      }
+      .editor .line {
+        margin-bottom: 7px;
+      }
+      .readout .line {
+        margin-bottom: 0;
+      }
+      .editor .row {
+        margin: 7px 0;
+      }
+      .editor input[type="number"] {
+        margin-top: 3px;
+        height: 30px;
+      }
+      #units {
+        padding: 10px;
+        gap: 7px;
+      }
+      #units button {
+        padding: 8px;
+      }
+      .rightFoot {
+        padding: 8px 14px;
+      }
+      .zones {
+        padding: 10px 14px 11px;
+      }
+      .zones .line {
+        margin-bottom: 7px;
+      }
+      .arena .bar,
+      .legend {
+        padding: 8px 12px;
+      }
+      .score {
+        min-height: 98px;
+      }
+      .side {
+        padding: 10px 15px;
+      }
+      .metric {
+        margin-top: 6px;
+      }
+      .readout {
+        margin-top: 8px;
+        padding: 8px;
+      }
+    }
+    @media (min-width: 991px) and (max-height: 815px) {
+      header {
+        height: 50px;
+      }
+      .rightFoot {
+        display: none;
+      }
+      main {
+        min-height: calc(100vh - 50px);
+        padding: 8px;
+        gap: 9px;
+        grid-template-columns: clamp(193px, 17vw, 285px) minmax(0, 1fr) clamp(250px, 22vw, 356px);
+      }
+      .score {
+        min-height: 84px;
+      }
+      .scoreLabel b {
+        font-size: 20px;
+      }
+      .side {
+        padding: 6px 10px;
+      }
+      .scoreLabel {
+        font-size: 14px;
+      }
+      .metric {
+        margin-top: 4px;
+      }
+      #right .bar,
+      .bar,
+      #strategies {
+        padding: 8px 12px;
+      }
+      .strategyChoices {
+        gap: 6px;
+        margin: 7px 0;
+      }
+      #left {
+        gap: 7px;
+      }
+      #center {
+        gap: 7px;
+      }
+      .editor .row {
+        margin: 5px 0;
+      }
+      .editor {
+        padding: 7px 12px;
+      }
+      .editor .line {
+        margin-bottom: 4px;
+      }
+      .editor input[type="number"] {
+        height: 27px;
+        margin-top: 2px;
+      }
+      .editor button {
+        height: 30px;
+      }
+      .rightFoot {
+        padding: 6px 12px;
+      }
+      .rightFoot .line:last-child {
+        display: none;
+      }
+      .editor .readout .line {
+        margin: 0;
+      }
+      .readout {
+        padding: 6px 8px;
+        line-height: 1.55;
+      }
+      .tip {
+        margin-top: 5px;
+      }
+      #units {
+        padding: 7px 10px;
+        gap: 5px;
+      }
+      #units button {
+        padding: 5px 8px;
+      }
+      #units small {
+        margin: 4px 0;
+      }
+      .zones {
+        padding: 7px 12px;
+      }
+      .zones .line {
+        margin-bottom: 6px;
+      }
+      .zone b {
+        margin-bottom: 2px;
+      }
+      .zone .track {
+        margin: 4px 0;
+      }
+      .legend,
+      .arena .bar {
+        padding: 5px 10px;
+      }
+      .fieldWrap {
+        justify-items: center;
+      }
+      #field {
+        max-width: calc((100vh - 322px) * 1.86667);
+      }
+      #time {
+        font-size: 27px;
+      }
+      .tabs button {
+        height: 27px;
+      }
+    }
+  </style>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 2 33 11v15L18 34 3 26V11Z" stroke="#68e4c2" stroke-width="2.7" />
+        <path d="M18 8 27 23H9Z" fill="#68e4c2" />
+        <path d="M18 16 22 23H14Z" fill="#142031" /></svg
+      ><b>RM 27</b><i></i>哨兵仿真台 <span id="online">连接中</span>
+    </div>
+    <div class="controls">
+      <select id="speed" aria-label="仿真倍速">
+        <option value="1">1× 速度</option>
+        <option value="2">2× 速度</option>
+        <option value="4">4× 速度</option>
+      </select>
+      <button id="reset">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M14 2v5H9m5 0a6 6 0 1 0-.6 3.6" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+        重置
+      </button>
+      <button id="step">单步</button>
+      <button id="play">▶ 开始</button>
+    </div>
+  </header>
+  <main>
+    <aside id="left">
+      <section class="panel" id="strategies">
+        <div class="line"><h2>策略选择</h2><span class="dim">双方开局</span></div>
+        <div class="strategyChoices">
+          <label class="R">红方<select id="strategyR" aria-label="红方策略" disabled></select></label>
+          <label class="B">蓝方<select id="strategyB" aria-label="蓝方策略" disabled></select></label>
+        </div>
+        <p class="dim" id="strategyHint"></p>
+      </section>
+      <section class="panel" id="matchLog">
+        <div class="bar">
+          <h2>比赛日志</h2>
+          <button class="flat" id="save">导出</button>
+        </div>
+        <div class="tabs filters" id="filters">
+          <button data-filter="all" class="active">全部</button>
+          <button data-filter="decision">决策</button>
+          <button data-filter="combat">交战</button>
+          <button data-filter="zone">阵地</button>
+        </div>
+        <div class="logsWrap"><div id="logs"></div></div>
+        <div class="bottom">
+          <div class="line"><b>队伍统计</b><span class="dim">累计有效伤害</span></div>
+          <div id="stats"></div>
+        </div>
+      </section>
+    </aside>
+    <section id="center">
+      <div class="panel score">
+        <div id="red" class="side R"></div>
+        <div id="clock">
+          <small>剩余时间</small>
+          <div id="time">07:00</div>
+          <div id="phase">已暂停</div>
+        </div>
+        <div id="blue" class="side B"></div>
+      </div>
+      <div class="panel arena">
+        <div class="bar">
+          <h2>战场视图</h2>
+          <div class="options">
+            <label><input type="checkbox" id="showZones" checked />阵地</label
+            ><label><input type="checkbox" id="showAim" checked />云台范围</label
+            ><label><input type="checkbox" id="showTags" checked />编号</label
+            ><span id="xy" class="num">28 × 15 m</span>
+          </div>
+        </div>
+        <div class="fieldWrap">
+          <canvas id="field" width="1960" height="1050" aria-label="2D 比赛场地"></canvas>
+          <div id="result" hidden></div>
+        </div>
+        <div class="legend">
+          <span><i class="sample wall"></i>障碍</span><span><i class="sample"></i>阵地范围</span
+          ><span><i class="sample supply"></i>补给区</span>
+          <span><i class="sample goal"></i>哨兵目的地</span><span>选中后点空地移位 · 右键转云台</span>
+        </div>
+      </div>
+      <div class="panel zones">
+        <div class="line">
+          <h2>阵地控制</h2>
+          <span class="dim">双前哨 +1 / 秒　双基地 +3 / 秒</span>
+        </div>
+        <div id="zones" class="zoneGrid"></div>
+      </div>
+    </section>
+    <section id="right" class="panel">
+      <div class="bar">
+        <h2>机器人</h2>
+        <div class="tabs" id="team">
+          <button class="R active" data-team="R">红方</button
+          ><button class="B" data-team="B">蓝方</button>
+        </div>
+      </div>
+      <div id="units"></div>
+      <div class="editor">
+        <div class="line">
+          <h2 id="which">红 7 · 哨兵</h2>
+          <span class="dim" id="life"></span>
+        </div>
+        <form id="edit">
+          <div class="row">
+            <label>X 坐标 / m<input id="x" type="number" step="any" min="0" max="28" required /></label
+            ><label>Y 坐标 / m<input id="y" type="number" step="any" min="0" max="15" required /></label>
+          </div>
+          <div class="row">
+            <label>当前血量<input id="hp" type="number" min="0" required /></label
+            ><label>允许发弹量<input id="allowance" type="number" min="0" max="99999" required /></label>
+          </div>
+          <div class="row">
+            <label>云台朝向 / °<input id="yaw" type="number" step="any" required /></label
+            ><label class="check"><input id="auto" type="checkbox" />自动发射</label>
+          </div>
+          <div class="row controls">
+            <button type="button" id="undo">还原</button
+            ><button class="primary" id="apply">应用修改</button>
+          </div>
+        </form>
+        <div id="dirty" class="warning" hidden>有未应用的更改</div>
+      </div>
+      <div class="editor">
+        <div class="line">
+          <h2>控制方式</h2>
+          <span id="inputStatus" class="dim"></span>
+        </div>
+        <div class="tabs" id="mode">
+          <button data-mode="ai">自动</button>
+          <button data-mode="static">静止</button>
+          <button data-mode="manual">手动</button>
+          <button data-mode="ros">ROS 2</button>
+        </div>
+        <div class="tip"><b id="decision"></b><span id="hint"></span></div>
+        <div id="telemetry" class="readout"></div>
+      </div>
+      <div class="rightFoot">
+        <div class="line"><span id="seed"></span><span class="num" id="tick"></span></div>
+        <div class="line"><span>世界坐标 · 左下原点</span><span>+X 向右　+Y 向上</span></div>
+      </div>
+    </section>
+  </main>
+  <div id="toast" hidden role="status"></div>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      field = $("field"),
+      ctx = field.getContext("2d");
+    const sideName = { R: "红", B: "蓝" },
+      colors = { R: "#dc393f", B: "#176bdb" },
+      modes = { ai: "自动", static: "静止", manual: "手动", ros: "ROS 2" };
+    const events = {
+      system: "系统",
+      decision: "决策",
+      edit: "编辑",
+      move: "移动",
+      hit: "命中",
+      miss: "发射",
+      down: "击毁",
+      zone: "阵地",
+      supply: "补给",
+    };
+    const keys = new Set(),
+      names = { R_outpost: "红侧前哨", B_outpost: "蓝侧前哨", R_base: "红侧基地", B_base: "蓝侧基地" };
+    let M,
+      S,
+      sel = "R7",
+      filter = "all",
+      dirty = false,
+      logSeq = 0,
+      toastTimer,
+      logArchive = [],
+      pending = false,
+      savingStrategy = false,
+      background,
+      drag,
+      aim = null;
+    const rad = (x) => (x * Math.PI) / 180,
+      deg = (x) => (x * 180) / Math.PI;
+    const pad = (x) => String(x).padStart(2, "0"),
+      time = (s) => pad(Math.floor(s / 60)) + ":" + pad(Math.floor(s % 60));
+    const pct = (x) => Math.max(0, Math.min(100, x * 100)) + "%";
+    const track = (v) => '<div class="track"><i style="width:' + pct(v) + '"></i></div>';
+    const px = (x) => x * 70,
+      py = (y) => (15 - y) * 70;
+    function toast(t) {
+      $("toast").textContent = t;
+      $("toast").hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => ($("toast").hidden = true), 2700);
+    }
+    async function send(op, extra = {}) {
+      try {
+        const res = await fetch("/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ op, episode: S.episode, ...extra }),
+        });
+        if (!res.ok) throw Error((await res.json()).error || "操作失败");
+        return true;
+      } catch (e) {
+        toast(e.message);
+        return false;
+      }
+    }
+    async function poll() {
+      if (pending) return;
+      pending = true;
+      try {
+        const res = await fetch("/state", { cache: "no-store" });
+        if (!res.ok) throw Error("offline");
+        const data = await res.json();
+        if (data.episode !== S?.episode) {
+          logArchive = [];
+          logSeq = 0;
+          setDirty(false);
+          keys.clear();
+          aim = null;
+        }
+        S = data;
+        $("online").className = "";
+        $("online").textContent =
+          (M.ros ? "ROS 2 已连接" : "本地预览") + " · " + 1000 / M.cfg.step_ms + " Hz";
+        render();
+      } catch (e) {
+        $("online").className = "off";
+        $("online").textContent = "连接中断";
+        console.warn(e);
+      } finally {
+        pending = false;
+      }
+    }
+    const changed = new Set();
+    function setDirty(value) {
+      if (!value) changed.clear();
+      dirty = value;
+      $("dirty").hidden = !value;
+    }
+    function editFields() {
+      const r = S.robots[sel];
+      if (
+        dirty ||
+        ($("edit").contains(document.activeElement) && document.activeElement.tagName === "INPUT")
+      )
+        return;
+      for (const k of ["x", "y", "hp", "allowance", "yaw"])
+        $(k).value = k === "yaw" ? +deg(r.yaw).toFixed(2) : +r[k].toFixed(3);
+      $("hp").max = r.max_hp;
+      $("auto").checked = r.auto;
+      $("auto").disabled = sel[1] === "1";
+    }
+    function select(id) {
+      if (sel !== id) {
+        keys.clear();
+        aim = null;
+        setDirty(false);
+        sel = id;
+        document.activeElement?.blur();
+      }
+      render();
+    }
+    function scores(t) {
+      const base = S.positions[t + "_base"],
+        out = S.positions[t + "_outpost"];
+      const row = (label, v, max) =>
+        '<div class="metric"><span>' + label + "</span>" + track(v / max) + "<b>" + v + "</b></div>";
+      return (
+        '<div class="scoreLabel">' +
+        sideName[t] +
+        "方<em>控制度</em><b>" +
+        S.control[t] +
+        "</b></div>" +
+        row("基地", base.hp, M.sites[t + "_base"].hp) +
+        row("前哨站", out.hp, M.sites[t + "_outpost"].hp)
+      );
+    }
+    function logs() {
+      const last = S.logs.at(-1)?.seq || 0;
+      if (last === logSeq) return;
+      const added = S.logs.filter((e) => e.seq > logSeq);
+      logArchive.push(...added);
+      logSeq = last;
+      showLogs();
+    }
+    function showLogs() {
+      const entries = logArchive
+        .filter(
+          (e) =>
+            filter === "all" ||
+            (filter === "combat" ? ["hit", "miss", "down"].includes(e.kind) : e.kind === filter),
+        )
+        .slice(-150)
+        .reverse();
+      $("logs").innerHTML =
+        entries
+          .map(
+            (e) =>
+              '<div class="event"><div><time>' +
+              time((e.tick * M.cfg.step_ms) / 1000) +
+              '</time><strong class="' +
+              e.kind +
+              '">' +
+              events[e.kind] +
+              "</strong></div>" +
+              e.text +
+              "</div>",
+          )
+          .join("") || '<p class="dim" style="padding:18px 0">暂无相关事件</p>';
+    }
+    function active(id, attr, val) {
+      for (const el of $(id).children) el.classList.toggle("active", el.dataset[attr] === val);
+    }
+    function render() {
+      const r = S.robots[sel],
+        t = sel[0];
+      $("time").textContent = time(Math.ceil(S.remaining_s));
+      $("red").innerHTML = scores("R");
+      $("blue").innerHTML = scores("B");
+      $("phase").textContent = S.result ? "已结束" : S.running ? "运行中" : "已暂停";
+      $("phase").className = S.running ? "live" : "";
+      $("play").textContent = S.running ? "Ⅱ 暂停" : S.tick ? "▶ 继续" : "▶ 开始";
+      $("play").className = S.running ? "on" : "";
+      $("play").disabled = savingStrategy || !!S.result;
+      $("step").disabled = savingStrategy || S.running || !!S.result;
+      $("speed").value = S.speed;
+      for (const team of ["R", "B"]) {
+        const choice = $("strategy" + team);
+        choice.disabled = savingStrategy || S.running || !!S.result;
+        if (!savingStrategy && choice.value !== S.strategies[team]) choice.value = S.strategies[team];
+      }
+      $("strategyHint").textContent = S.result
+        ? "重置后可调整策略"
+        : S.running
+          ? "暂停后可调整策略"
+          : "仅对自动控制的车辆生效";
+      $("result").textContent = S.result;
+      $("result").hidden = !S.result;
+      $("zones").innerHTML = ["R_base", "R_outpost", "B_outpost", "B_base"]
+        .map((k) => {
+          const a = S.positions[k],
+            p = a.progress,
+            owner = a.controller;
+          const status = a.contested ? "争夺暂停" : owner !== a.owner ? "临时控制" : "完全控制";
+          const extra = k.endsWith("base")
+            ? a.shield
+              ? "保护中"
+              : "可受击"
+            : a.owner === k[0]
+              ? "原属"
+              : "易主";
+          return (
+            '<div class="zone ' +
+            owner +
+            '"><b>' +
+            names[k] +
+            " <small>· " +
+            extra +
+            "</small></b><em>" +
+            sideName[owner] +
+            "方</em> " +
+            status +
+            track(p) +
+            '<span class="num">' +
+            (p * M.cfg.capture_s).toFixed(1) +
+            " / " +
+            M.cfg.capture_s +
+            ' s</span><span class="dim">占领进度</span></div>'
+          );
+        })
+        .join("");
+      $("stats").innerHTML = ["R", "B"]
+        .map(
+          (k) =>
+            '<div class="line stat ' +
+            k +
+            '"><span style="color:var(--color)">' +
+            sideName[k] +
+            '方</span><b class="num">' +
+            S.damage[k] +
+            "</b></div>",
+        )
+        .join("");
+      active("team", "team", t);
+      active("mode", "mode", r.mode);
+      for (const n of ["1", "3", "4", "7"]) {
+        const id = t + n,
+          unit = S.robots[id],
+          b = $("unit" + n);
+        b.className = t + (id === sel ? " selected" : "");
+        b.dataset.id = id;
+        const content =
+          '<b><span class="badge">' +
+          n +
+          "</span>" +
+          M.cfg.roles[n].name +
+          "</b><small>" +
+          unit.hp +
+          " HP · " +
+          unit.allowance +
+          " 发</small>" +
+          track(unit.hp / unit.max_hp);
+        if (b._last !== content) {
+          b.innerHTML = content;
+          b._last = content;
+        }
+      }
+      $("which").textContent = sideName[t] + " " + sel[1] + " · " + M.cfg.roles[sel[1]].name;
+      $("life").textContent = r.alive ? "存活  " + r.hp + " / " + r.max_hp : "已阵亡";
+      const ai = r.mode === "ai",
+        decision = ai && r.alive && S.decisions[sel];
+      $("inputStatus").textContent = ai ? "自动 · " + M.strategies[S.strategies[t]] : modes[r.mode];
+      $("decision").textContent = decision ? decision.action + "  " : "";
+      $("hint").textContent = {
+        ai: !r.alive ? "已阵亡，停止决策。" : decision ? decision.reason : "比赛推进时自动决策。",
+        manual: "按住 W A S D 移动，Q / E 转云台。",
+        static: "保持位置和朝向，自动发射可独立设置。",
+        ros: M.ros
+          ? "/rm_sim/cmd · " + sel + " · " + M.cfg.command_ttl_ms + " ms 超时停止"
+          : "本地预览未连接 ROS 2",
+      }[r.mode];
+      const info = (a, b) =>
+        '<div class="line"><span>' + a + '</span><b class="num">' + b + "</b></div>";
+      $("telemetry").innerHTML =
+        info("速度 m/s", r.vx.toFixed(2) + " , " + r.vy.toFixed(2)) +
+        info("射击目标", names[r.target_id] || r.target_id || "无") +
+        info("命中 / 发射", r.hits + " / " + r.shots);
+      $("tick").textContent = "T " + S.tick;
+      $("seed").textContent = "种子 " + S.seed;
+      editFields();
+      logs();
+      paint();
+    }
+    function makeBackground() {
+      const layer = document.createElement("canvas");
+      layer.width = 1960;
+      layer.height = 1050;
+      const c = layer.getContext("2d");
+      c.fillStyle = "#f6f8fa";
+      c.fillRect(0, 0, 1960, 1050);
+      c.strokeStyle = "#dce3e9";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      for (let x = 0; x < 29; x++) {
+        c.moveTo(px(x), 0);
+        c.lineTo(px(x), 1050);
+      }
+      for (let y = 0; y < 16; y++) {
+        c.moveTo(0, py(y));
+        c.lineTo(1960, py(y));
+      }
+      c.stroke();
+      c.fillStyle = "#445369";
+      for (let i = 0; i < 150; i++)
+        for (let j = 0; j < 280; j++) if (M.grid[i][j] !== ".") c.fillRect(j * 7, i * 7, 7, 7);
+      c.font = "bold 22px monospace";
+      c.fillStyle = "#d0dce9";
+      c.fillText("28 × 15 m", 28, 58);
+      c.lineWidth = 3;
+      c.strokeStyle = "#8292a4";
+      c.beginPath();
+      c.moveTo(980, 0);
+      c.lineTo(980, 1050);
+      c.setLineDash([14, 15]);
+      c.stroke();
+      return layer;
+    }
+    function circle(x, y, r, fill, stroke, width = 3) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+    }
+    function textAt(text, x, y, size, color) {
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold " + size + 'px "Noto Sans CJK SC",sans-serif';
+      ctx.fillText(text, x, y);
+    }
+    function drawZones() {
+      for (const [k, z] of Object.entries(M.sites)) {
+        const a = S.positions[k],
+          supply = k.endsWith("supply"),
+          x = px(z.x),
+          y = py(z.y);
+        const col = z.capture === false
+          ? "#8a8995"
+          : supply
+          ? "#13856f"
+          : colors[a?.controller || S.positions[k[0] + (k.endsWith("fortress") ? "_base" : "_outpost")].controller];
+        if ($("showZones").checked) {
+          ctx.save();
+          ctx.setLineDash([12, 8]);
+          ctx.lineWidth = 3;
+          ctx.fillStyle = col + "15";
+          ctx.strokeStyle = col + "c0";
+          if (z.polygon) {
+            ctx.beginPath();
+            z.polygon.forEach(([u, v], i) => {
+              if (i === 0) ctx.moveTo(px(u), py(v));
+              else ctx.lineTo(px(u), py(v));
+            });
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else if (z.radius) circle(x, y, px(z.radius), col + "13", col + "b0");
+          else {
+            let args = [x - 35 * z.width, y - 35 * z.height, px(z.width), px(z.height)];
+            ctx.fillRect(...args);
+            ctx.strokeRect(...args);
+          }
+          ctx.restore();
+          if (supply) textAt("补给", x, y, 25, col);
+          if (z.capture === false) textAt("跨越", x, y, 20, col);
+        }
+        if (!a) continue;
+        const base = k.endsWith("base"),
+          color = colors[a.owner],
+          size = base ? 74 : 52;
+        if (a.shield) circle(x, y, 60, null, "#f7fafc90", 4);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 4;
+        ctx.fillRect(x - size / 2, y - size / 2, size, size);
+        ctx.strokeRect(x - size / 2, y - size / 2, size, size);
+        textAt(base ? "基" : "哨", x, y - 1, base ? 35 : 29, "white");
+      }
+    }
+    function drawAim(r) {
+      const x = px(r.x),
+        y = py(r.y),
+        half = rad(M.cfg.half_angle_deg),
+        color = colors[sel[0]];
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 0; i <= 100; i++) {
+        const a = r.yaw - half + (2 * half * i) / 100,
+          dx = Math.cos(a),
+          dy = Math.sin(a);
+        let d = 0;
+        for (; d < M.cfg.range_m; d += 0.035) {
+          const u = Math.floor((r.x + d * dx) * 10),
+            v = 149 - Math.floor((r.y + d * dy) * 10);
+          if (M.grid[v]?.[u] !== ".") break;
+        }
+        ctx.lineTo(x + d * 70 * dx, y - d * 70 * dy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color + "1c";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = color + "88";
+      ctx.stroke();
+    }
+    function drawDecisions() {
+      const occupied = [...Object.values(S.robots), ...Object.keys(S.positions).map((k) => M.sites[k])]
+        .map((p) => [px(p.x), py(p.y) - 8, 42, 55]);
+      for (const id of ["R7", "B7"]) {
+        const unit = S.robots[id],
+          { goal } = S.decisions[id] || {};
+        if (unit.mode !== "ai" || !unit.alive || !goal) continue;
+        const color = colors[id[0]],
+          x = px(goal[0]),
+          y = py(goal[1]),
+          arrived = Math.hypot(unit.x - goal[0], unit.y - goal[1]) < 1e-7;
+        const title = sideName[id[0]] + "7 " + (arrived ? "已到达" : "目标");
+        drawGoalLabel(title, x, y, color, occupied, arrived);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        const size = arrived ? 42 : 17;
+        ctx.fillStyle = "#ffffffdd";
+        if (!arrived) ctx.fillRect(-size, -size, size * 2, size * 2);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 10;
+        ctx.strokeRect(-size, -size, size * 2, size * 2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(-size, -size, size * 2, size * 2);
+        ctx.restore();
+      }
+    }
+    function drawGoalLabel(title, x, y, color, occupied, arrived) {
+      const font = Math.min(54, Math.max(24, 22000 / field.clientWidth));
+      ctx.save();
+      ctx.font = "bold " + font + 'px "Noto Sans CJK SC",sans-serif';
+      const w = Math.ceil(ctx.measureText(title).width / 2) + 12,
+        h = font * 0.8,
+        gap = arrived ? 70 : 34;
+      // Try both sides of the destination before covering a robot or the other label.
+      const candidates = [
+        [x, y - gap - h], [x, y + gap + h], [x + gap + w, y], [x - gap - w, y],
+        [x + 48 + w, y - 55 - h], [x - 48 - w, y - 55 - h],
+        [x + 48 + w, y + 55 + h], [x - 48 - w, y + 55 + h],
+      ].filter(([u, v]) => u > w && u < field.width - w && v > h && v < field.height - h);
+      const [cx, cy] = candidates.find(([u, v]) =>
+        occupied.every(([a, b, dx, dy]) => Math.abs(u - a) > dx + w || Math.abs(v - b) > dy + h),
+      ) || candidates[0];
+      occupied.push([cx, cy, w + 8, h + 8]);
+      ctx.beginPath();
+      ctx.roundRect(cx - w, cy - h, w * 2, h * 2, 10);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      textAt(title, cx, cy, font, "#fff");
+      ctx.restore();
+    }
+    function paint() {
+      if (!S) return;
+      ctx.drawImage(background, 0, 0);
+      drawZones();
+      const unit = S.robots[sel];
+      if ($("showAim").checked && unit.alive && unit.auto) drawAim(unit);
+      drawDecisions();
+      for (const [id, g] of Object.entries(S.goals)) {
+        const x = px(g[0]),
+          y = py(g[1]);
+        circle(x, y, 23, "#ffffff88", colors[id[0]], 4);
+        textAt("+", x, y, 36, colors[id[0]]);
+      }
+      for (const t of S.tracers) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(px(t.start[0]), py(t.start[1]));
+        ctx.lineTo(px(t.end[0]), py(t.end[1]));
+        if (!t.hit) ctx.setLineDash([14, 10]);
+        ctx.strokeStyle = t.hit ? "#f59312" : colors[t.src[0]] + "aa";
+        ctx.lineWidth = t.hit ? 6 : 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+      const ids = Object.keys(S.robots).filter((k) => k !== sel);
+      ids.push(sel);
+      for (const id of ids) {
+        const r = S.robots[id],
+          x = px(r.x),
+          y = py(r.y),
+          color = r.alive ? colors[id[0]] : "#697889",
+          a = -r.yaw;
+        ctx.save();
+        ctx.translate(x, y);
+        if (id === sel) {
+          circle(0, 0, 39, "#fff6", "#17273b", 4);
+          circle(0, 0, 34, null, "white", 4);
+        }
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.moveTo(19, -11);
+        ctx.lineTo(60, 0);
+        ctx.lineTo(19, 11);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 3;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        circle(x, y, 29, color, "#ffffff", 4);
+        if ($("showTags").checked || !r.alive) textAt(r.alive ? id[1] : "×", x, y - 1, 35, "white");
+        ctx.fillStyle = "#203046";
+        ctx.fillRect(x - 34, y - 57, 68, 12);
+        ctx.fillStyle = "#65efb1";
+        ctx.fillRect(x - 31, y - 54, (62 * r.hp) / r.max_hp, 6);
+      }
+      if (drag?.moved) circle(px(drag.x), py(drag.y), 30, colors[sel[0]] + "66", "#fff", 4);
+    }
+
+    function wire() {
+      $("play").onclick = () => send(S.running ? "pause" : "play");
+      $("step").onclick = () => send("step");
+      $("reset").onclick = () => send("reset");
+      for (const team of ["R", "B"]) {
+        $("strategy" + team).onchange = async (e) => {
+          savingStrategy = true;
+          render();
+          await send("strategy", { team, strategy: e.target.value });
+          savingStrategy = false;
+          await poll();
+        };
+      }
+      $("speed").onchange = (e) => send("speed", { value: +e.target.value });
+      $("team").onclick = (e) => {
+        const t = e.target.dataset.team;
+        if (t) select(t + sel[1]);
+      };
+      $("units").onclick = (e) => {
+        const b = e.target.closest("button");
+        if (b) select(b.dataset.id);
+      };
+      $("mode").onclick = async (e) => {
+        const m = e.target.dataset.mode;
+        if (!m) return;
+        keys.clear();
+        aim = null;
+        if (await send("edit", { id: sel, fields: { mode: m } })) await poll();
+      };
+      $("edit").oninput = (e) => {
+        changed.add(e.target.id);
+        setDirty(true);
+      };
+      $("undo").onclick = () => {
+        setDirty(false);
+        editFields();
+      };
+      $("edit").onsubmit = async (e) => {
+        e.preventDefault();
+        const fields = { auto: $("auto").checked };
+        for (const k of ["x", "y", "hp", "allowance", "yaw"]) fields[k] = +$(k).value;
+        fields.yaw = rad(fields.yaw);
+        for (const k of Object.keys(fields)) if (!changed.has(k)) delete fields[k];
+        if (!changed.size) {
+          toast("当前没有修改");
+          return;
+        }
+        if (await send("edit", { id: sel, fields })) {
+          setDirty(false);
+          document.activeElement?.blur();
+          aim = null;
+          await poll();
+          toast(sel + " 已更新");
+        }
+      };
+      $("filters").onclick = (e) => {
+        if (e.target.dataset.filter) {
+          filter = e.target.dataset.filter;
+          active("filters", "filter", filter);
+          showLogs();
+        }
+      };
+      $("save").onclick = () => {
+        const obj = {
+          scenario: S.scenario,
+          strategies: S.strategies,
+          decisions: S.decisions,
+          seed: S.seed,
+          tick: S.tick,
+          step_ms: M.cfg.step_ms,
+          events: logArchive,
+        };
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
+        );
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "rm27-" + S.episode + "-" + S.tick + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+      };
+      const point = (e) => {
+        const b = field.getBoundingClientRect();
+        return { x: (28 * (e.clientX - b.left)) / b.width, y: (15 * (b.bottom - e.clientY)) / b.height };
+      };
+      field.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        const p = point(e);
+        let closest = null,
+          d = 0.62;
+        for (const [k, r] of Object.entries(S.robots)) {
+          const dist = Math.hypot(r.x - p.x, r.y - p.y);
+          if (dist < d) {
+            d = dist;
+            closest = k;
+          }
+        }
+        if (closest) select(closest);
+        drag = { ...p, ox: p.x, oy: p.y, closest, moved: false };
+        field.setPointerCapture(e.pointerId);
+      };
+      field.onpointermove = (e) => {
+        const p = point(e);
+        $("xy").textContent = p.x.toFixed(1) + ", " + p.y.toFixed(1);
+        if (drag) {
+          Object.assign(drag, p);
+          if (Math.hypot(drag.ox - p.x, drag.oy - p.y) > 0.12) drag.moved = true;
+          paint();
+        }
+      };
+      field.onpointerleave = () => ($("xy").textContent = "28 × 15 m");
+      field.onpointercancel = () => (drag = null);
+      field.onpointerup = async (e) => {
+        if (!drag || e.button !== 0) return;
+        const move = drag.moved || !drag.closest;
+        drag = null;
+        if (move) {
+          const p = point(e);
+          if (await send("edit", { id: sel, fields: p })) {
+            setDirty(false);
+            await poll();
+          }
+        }
+      };
+      field.oncontextmenu = async (e) => {
+        e.preventDefault();
+        const p = point(e),
+          r = S.robots[sel];
+        aim = Math.atan2(p.y - r.y, p.x - r.x);
+        if (await send("edit", { id: sel, fields: { yaw: aim } })) {
+          setDirty(false);
+          await poll();
+        }
+      };
+      for (const k of ["showTags", "showZones", "showAim"]) $(k).onchange = paint;
+      let lastKey = false;
+      function drive() {
+        const r = S.robots[sel];
+        if (r.mode !== "manual" || !S.running || !r.alive) {
+          lastKey = false;
+          return;
+        }
+        if (!keys.size && !lastKey) return;
+        const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
+        const vx = axis("d", "a") * 2,
+          vy = axis("w", "s") * 2;
+        const yaw = (aim ?? r.yaw) + axis("q", "e") * rad(9);
+        aim = yaw;
+        lastKey = !!keys.size;
+        send("drive", { id: sel, vx, vy, yaw });
+      }
+      window.addEventListener("keydown", (e) => {
+        if (
+          !S ||
+          ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.altKey
+        )
+          return;
+        const k = e.key.toLowerCase();
+        if ("wasdqe".split("").includes(k) && S.robots[sel].mode === "manual") {
+          e.preventDefault();
+          keys.add(k);
+          if (!e.repeat) drive();
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        if (keys.delete(e.key.toLowerCase())) drive();
+      });
+      window.addEventListener("blur", () => {
+        keys.clear();
+        drive();
+      });
+      setInterval(drive, 50);
+    }
+    async function init() {
+      M = await (await fetch("/meta")).json();
+      background = makeBackground();
+      for (const team of ["R", "B"])
+        for (const [k, v] of Object.entries(M.strategies))
+          $("strategy" + team).add(new Option(v, k));
+      for (const n of ["1", "3", "4", "7"]) {
+        let b = document.createElement("button");
+        b.id = "unit" + n;
+        $("units").appendChild(b);
+      }
+      await poll();
+      wire();
+      setInterval(poll, 80);
+    }
+    init().catch((e) => toast("加载失败 " + e.message));
+  </script>
+</html>
