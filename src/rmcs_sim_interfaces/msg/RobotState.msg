@@ -1,0 +1,14 @@
+string robot_id
+float64 x
+float64 y
+float64 vx
+float64 vy
+float64 yaw
+uint16 hp
+uint16 max_hp
+uint32 allowance
+bool alive
+string mode
+string target_id
+uint32 shots
+uint32 hits

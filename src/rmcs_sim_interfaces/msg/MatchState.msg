@@ -1,0 +1,19 @@
+std_msgs/Header header
+uint64 episode
+uint32 tick
+bool running
+float64 remaining_s
+uint32 red_control
+uint32 blue_control
+uint16 red_base_hp
+uint16 blue_base_hp
+# Physical slots, even if rebuilt. See positions for actual ownership.
+uint16 red_outpost_hp
+uint16 blue_outpost_hp
+uint32 red_sentry_allowance
+uint32 blue_sentry_allowance
+uint32 red_damage
+uint32 blue_damage
+string result
+RobotState[] robots
+PositionState[] positions
