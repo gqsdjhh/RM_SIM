@@ -11,6 +11,12 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/GoalPoint.msg"
   "msg/MatchCommand.msg"
   "msg/SimEvent.msg"
+  "msg/RobotInfo.msg"
+  "msg/TeamInfo.msg"
+  "msg/MatchInfo.msg"
+  "msg/RobotControl.msg"
+  "msg/TeamControl.msg"
+  "msg/ControlInput.msg"
   DEPENDENCIES std_msgs)
 ament_export_dependencies(rosidl_default_runtime)
 ament_package()
