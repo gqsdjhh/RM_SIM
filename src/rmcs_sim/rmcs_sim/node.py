@@ -9,6 +9,10 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from rmcs_sim_interfaces.msg import (
     GoalPoint,
+    MatchInfo,
+    TeamInfo,
+    RobotInfo,
+    ControlInput,
     MatchCommand,
     MatchState,
     PositionState,
@@ -18,7 +22,7 @@ from rmcs_sim_interfaces.msg import (
 )
 
 from .console import Console
-from .engine import Match
+from .engine import Match, num
 
 
 def copy_msg(cls, values):
@@ -50,10 +54,12 @@ class Arena(Node):
         self.console = Console(self.sim, ros=True)
         self.http = None
         self.last_event = 0
+        self.info_pub = self.create_publisher(MatchInfo, "match_info", 1)
         self.state_pub = self.create_publisher(MatchState, "state", 5)
         self.event_pub = self.create_publisher(SimEvent, "events", 100)
         cmd_qos = QoSProfile(depth=16, reliability=ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(RobotCommand, "cmd", self.command, cmd_qos)
+        self.create_subscription(ControlInput, "control", self.control, cmd_qos)
         self.create_subscription(GoalPoint, "goal", self.goal, 10)
         self.create_subscription(MatchCommand, "match_cmd", self.match, 10)
         self.timer = self.create_timer(self.sim.dt, self.on_tick)
@@ -78,6 +84,22 @@ class Arena(Node):
     def command(self, msg):
         self.safe(self.console.drive, msg.robot_id, msg.vx, msg.vy, msg.yaw, "ros")
 
+    def control(self, msg):
+        self.safe(self.apply_control, msg)
+
+    def apply_control(self, msg):
+        # Validate the complete batch before updating any robot command.
+        commands = []
+        for team, group in (("R", msg.red), ("B", msg.blue)):
+            seen = set()
+            for robot in group.robots:
+                if robot.id not in (1, 3, 4, 7) or robot.id in seen:
+                    raise ValueError("控制组车号必须为 1、3、4、7，且同队内不能重复")
+                seen.add(robot.id)
+                commands.append((team + str(robot.id), num(robot.vx), num(robot.vy), num(robot.yaw)))
+        for command in commands:
+            self.console.drive(*command, "ros")
+
     def goal(self, msg):
         self.safe(self.sim.goal, msg.robot_id, msg.x, msg.y)
 
@@ -88,6 +110,21 @@ class Arena(Node):
         with self.console.lock:
             self.console.advance()
             s = self.sim
+            info = MatchInfo(episode=s.episode, remaining_s=s.remaining)
+            for team, name in (("R", "red"), ("B", "blue")):
+                group = TeamInfo(
+                    control=s.score[team],
+                    base_hp=s.positions[team + "_base"]["hp"],
+                    outpost_hp=s.positions[team + "_outpost"]["hp"],
+                )
+                group.robots = [
+                    RobotInfo(id=number, x=float(s.robots[team + str(number)]["x"]),
+                              y=float(s.robots[team + str(number)]["y"]),
+                              hp=s.robots[team + str(number)]["hp"],
+                              allowance=s.robots[team + str(number)]["allowance"])
+                    for number in (1, 3, 4, 7)
+                ]
+                setattr(info, name, group)
             msg = MatchState()
             msg.header.stamp = self.get_clock().now().to_msg()
             msg.header.frame_id = "rm_field"
@@ -103,6 +140,7 @@ class Arena(Node):
             msg.positions = [copy_msg(PositionState, p) for p in s.positions.values()]
             events = [copy_msg(SimEvent, ev) for ev in s.events if ev["seq"] > self.last_event]
             self.last_event = s.seq
+        self.info_pub.publish(info)
         self.state_pub.publish(msg)
         for event in events:
             self.event_pub.publish(event)
