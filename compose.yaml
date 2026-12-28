@@ -1,0 +1,30 @@
+name: rm_sim
+services:
+  sim:
+    image: ros:jazzy-ros-base
+    init: true
+    user: "${RM_SIM_UID:-1000}:${RM_SIM_GID:-1000}"
+    working_dir: /workspaces/RM_SIM
+    volumes:
+      - .:/workspaces/RM_SIM
+      - cli_bin:/usr/local/bin:ro
+      - cli_home:/home/ubuntu
+    network_mode: host
+    environment:
+      HOME: "${RM_SIM_HOME:-/home/ubuntu}"
+      ROS_DOMAIN_ID: "${RM_SIM_DOMAIN_ID:-183}"
+      ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+      RM_SIM_PORT: "${RM_SIM_PORT:-8765}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: ["bash", "scripts/container-entry.sh"]
+    stop_signal: SIGINT
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os, pathlib, urllib.request; p=pathlib.Path.home()/'.cache/rm_sim/port'; port=p.read_text().strip() if p.exists() else os.environ['RM_SIM_PORT']; urllib.request.urlopen('http://127.0.0.1:'+port+'/state', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  cli_bin:
+  cli_home:

@@ -1,0 +1,28 @@
+{
+  "name": "RM_SIM · ROS 2 Jazzy",
+  "dockerComposeFile": "../compose.yaml",
+  "service": "sim",
+  "workspaceFolder": "/workspaces/RM_SIM",
+  "overrideCommand": false,
+  "shutdownAction": "none",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.profiles.linux": {
+          "ROS 2 Jazzy": {
+            "path": "/bin/bash",
+            "args": [
+              "--rcfile",
+              "/workspaces/RM_SIM/scripts/env.sh",
+              "-i"
+            ]
+          }
+        },
+        "terminal.integrated.defaultProfile.linux": "ROS 2 Jazzy"
+      }
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  }
+}
