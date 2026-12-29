@@ -15,12 +15,12 @@ route_search:
 sampling:
   # 沿实际可执行路径采样，而非仅检查拓扑节点。
   interval_m: 0.2
-  # 敌我位置使用同一仿真时刻的快照。
+  # 敌方位置使用同一仿真时刻的快照。
   influence_radius_m: 5.0
-  # 距离影响为 max(0, 1 - 距离 / influence_radius_m)。
-  distance_falloff: linear
-  # 墙体阻挡射线时，该机器人的影响为零。
-  require_line_of_sight: true
+  # 两段线性距离衰减：0->breakpoint_m 从 1.0 降至 breakpoint_factor，再线性降至 influence_radius_m 归 0。
+  distance_falloff: piecewise_linear
+  breakpoint_m: 3.0
+  breakpoint_factor: 0.8
 
 enemy_weights:
   # YAML 键统一使用字符串车号。
@@ -29,18 +29,10 @@ enemy_weights:
   "4": 1.5
   "7": 1.0
 
-teammate_weights:
-  # 不包含被测哨兵自身，阵亡机器人不参与计算。
-  "1": 0.2
-  "3": 1.5
-  "4": 1.5
-  "7": 1.0
-
 scoring:
-  distance_weight: 1.0
-  enemy_exposure_weight: 8.0
-  teammate_discount: 0.5
-  peak_risk_weight: 2.0
+  distance_weight: 1.2
+  enemy_exposure_weight: 2.0
+  peak_risk_weight: 3.0
 
 display:
   # 所有候选都评分并列出；地图背景同时绘制得分最低的若干条。
@@ -48,26 +40,16 @@ display:
 
 semantic_hazards:
   enabled: true
-  # 敌人到危险区域可通行部分的距离，区域内为 0；超过此半径不贡献威胁。
-  influence_radius_m: 3.0
-  require_line_of_sight: true
-  # 完全被墙遮挡时仍保留一部分潜在卡口威胁。
-  occluded_multiplier: 0.2
-  # 以下仅为初始调参值，不是死亡概率。四区同参数，不按红蓝阵营免罚。
+  # 敌人到危险区域可通行部分的距离，区域内为 0；超过此半径不触发洞内倍数放大。
+  influence_radius_m: 4.0
+  # 经过该洞且敌人在影响半径内时，洞内敌人威胁倍率从 1.0（边界 3m）线性放大至 enemy_multiplier（洞内 0m）。
+  # 空洞（附近无敌人）额外加分为 0。四区同参数，不按红蓝阵营免罚。
   regions:
     red_hole:
-      entry_cost: 10.0
-      exposure_cost_per_m: 4.0
-      enemy_threat_weight: 20.0
+      enemy_multiplier: 4.0
     blue_hole:
-      entry_cost: 10.0
-      exposure_cost_per_m: 4.0
-      enemy_threat_weight: 20.0
+      enemy_multiplier: 4.0
     red_front_hole:
-      entry_cost: 10.0
-      exposure_cost_per_m: 4.0
-      enemy_threat_weight: 20.0
+      enemy_multiplier: 4.0
     blue_front_hole:
-      entry_cost: 10.0
-      exposure_cost_per_m: 4.0
-      enemy_threat_weight: 20.0
+      enemy_multiplier: 4.0
