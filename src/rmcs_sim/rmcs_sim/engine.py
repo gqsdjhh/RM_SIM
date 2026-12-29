@@ -240,6 +240,22 @@ class Match:
     def home_team(self):
         return next((t for t in SIDES if self.strategies[t] == "return_home"), None)
 
+    def set_home_calculation(self, enabled):
+        if not isinstance(enabled, bool):
+            raise ValueError("实时计算开关必须为布尔值")
+        if not self.home_team or self.result:
+            raise ValueError("请在回家测试未结束时切换实时计算")
+        if enabled:
+            preserve = bool(self.home.data and self.home.data["status"] == "executing")
+            data = self.home.enable(self, self.home_team, preserve_execution=preserve)
+            if not preserve:
+                self.log("decision", f"回家测试 · 开启实时计算，已评估 {data['total']} 条候选路线")
+            else:
+                self.log("decision", "回家测试 · 开启实时计算")
+        else:
+            self.home.disable(self)
+            self.log("decision", "回家测试 · 关闭实时计算")
+
     def plan_home(self):
         if not self.home_team or self.running or self.result:
             raise ValueError("请在回家测试暂停时计算路线")
@@ -251,7 +267,7 @@ class Match:
         return max(0.0, (self.cfg["duration_s"] * self.hz - self.tick) / self.hz)
 
     def snapshot(self):
-        return copy.deepcopy(
+        snap = copy.deepcopy(
             {
                 "episode": self.episode,
                 "tick": self.tick,
@@ -260,7 +276,7 @@ class Match:
                 "speed": self.speed,
                 "scenario": self.scenario,
                 "strategies": self.strategies,
-                "return_home": self.home.snapshot(),
+                "return_home_enabled": self.home.enabled,
                 "sentry_intents": self.intents.selected,
                 "decisions": {
                     key: {field: d[field] for field in ("action", "reason", "goal", "zone")}
@@ -277,6 +293,8 @@ class Match:
                 "goals": self.goals,
             }
         )
+        snap["return_home"] = self.home.snapshot()
+        return snap
 
     def set_sentry_intent(self, key, intent):
         if self.home_team:
@@ -339,8 +357,6 @@ class Match:
             raise ValueError("请先选择 intent 队伍策略")
         if mode == "intent" and key[1] != "7":
             raise ValueError("哨兵意图模式只允许 7 号")
-        if self.home_team:
-            self.home.invalidate()
         self.stop(key)
         self.ai.forget(key)
         self.intents.forget(key)
@@ -354,6 +370,17 @@ class Match:
             yaw=yaw,
             auto=auto and self.cfg["roles"][key[1]]["armed"],
         )
+        if self.home_team:
+            if self.home.enabled:
+                if self.robots[self.home_team + "7"]["alive"]:
+                    preserve = bool(self.home.data and self.home.data["status"] == "executing")
+                    self.home.plan(
+                        self, self.home_team, enumerate_all=True, preserve_execution=preserve
+                    )
+                else:
+                    self.home.invalidate()
+            else:
+                self.home.invalidate()
         self.log("edit", f"{key} · {MODES[mode]}  ({x:.2f}, {y:.2f})  {hp} HP / {ammo} 发")
         self.refresh()
 
@@ -630,4 +657,15 @@ class Match:
         self.resolve_fire()
         self.finish()
         self.home.record(self)
+        if (
+            self.home_team
+            and self.home.enabled
+            and not self.result
+            and self.home.data
+            and self.home.data["status"] == "executing"
+            and self.robots[self.home_team + "7"]["alive"]
+        ):
+            self.home.plan(
+                self, self.home_team, enumerate_all=True, preserve_execution=True
+            )
         self.refresh()

@@ -32,8 +32,10 @@ class Console:
             self.drive(body["id"], body["vx"], body["vy"], body["yaw"], "manual")
         elif op == "sentry_intent":
             sim.set_sentry_intent(body["id"], body["intent"])
-        elif op == "home_plan":
-            sim.plan_home()
+        elif op == "home_enable":
+            sim.set_home_calculation(True)
+        elif op == "home_disable":
+            sim.set_home_calculation(False)
         elif op == "home_preview":
             sim.home.preview(body["id"])
         elif op == "strategy":
