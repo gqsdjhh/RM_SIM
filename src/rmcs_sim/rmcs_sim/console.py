@@ -9,7 +9,9 @@ from urllib.parse import urlsplit
 
 from .decision import STRATEGIES
 from .engine import Match, num
-from .field import GRID, ROOT
+from .field import GRID, ROOT, read
+from .semantic_hazards import hazard_map
+from .sentry_intent import INTENTS
 
 
 class Console:
@@ -28,6 +30,12 @@ class Console:
             sim.edit(body["id"], body["fields"])
         elif op == "drive":
             self.drive(body["id"], body["vx"], body["vy"], body["yaw"], "manual")
+        elif op == "sentry_intent":
+            sim.set_sentry_intent(body["id"], body["intent"])
+        elif op == "home_plan":
+            sim.plan_home()
+        elif op == "home_preview":
+            sim.home.preview(body["id"])
         elif op == "strategy":
             sim.set_strategy(body["team"], body["strategy"])
         elif op == "speed":
@@ -50,7 +58,7 @@ class Console:
     def expire(self):
         now = time.monotonic()
         for key in tuple(self.sim.commands):
-            if self.sim.robots[key]["mode"] == "ai":
+            if self.sim.robots[key]["mode"] in ("ai", "intent", "return_home"):
                 continue
             if (now - self.last.get(key, 0)) * 1000 > self.sim.cfg["command_ttl_ms"]:
                 self.sim.stop(key)
@@ -59,6 +67,8 @@ class Console:
         self.expire()
         if self.sim.running:
             for _ in range(self.sim.speed):
+                if not self.sim.running:
+                    break
                 self.sim.step()
 
     def serve(self, port):
@@ -70,6 +80,9 @@ class Console:
                 "sites": self.sim.sites,
                 "ros": self.ros,
                 "strategies": STRATEGIES,
+                "sentry_intents": INTENTS,
+                "return_home_graph": read("return_home_graph.json"),
+                "semantic_hazards": hazard_map().display,
             }
         ).encode()
         html = (ROOT / "index.html").read_bytes()
@@ -120,6 +133,9 @@ class Console:
                     return self.reply(html, mime="text/html")
                 if self.path == "/meta":
                     return self.reply(meta)
+                if self.path == "/return_home":
+                    with console.lock:
+                        return self.reply(console.sim.home.data)
                 if self.path == "/state":
                     with console.lock:
                         snap = console.sim.snapshot()
@@ -141,13 +157,19 @@ class Console:
                     with console.lock:
                         console.dispatch(body)
                     self.reply({"ok": True})
-                except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as e:
+                except (
+                    KeyError,
+                    TypeError,
+                    ValueError,
+                    AttributeError,
+                    OverflowError,
+                ) as e:
                     self.reply({"error": str(e)}, 400)
 
         first_port = port
-        for port in range(first_port, min(first_port + 100, 65536)):
+        for candidate_port in range(first_port, min(first_port + 100, 65536)):
             try:
-                server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+                server = ThreadingHTTPServer(("127.0.0.1", candidate_port), Handler)
                 break
             except OSError as error:
                 if error.errno != errno.EADDRINUSE:

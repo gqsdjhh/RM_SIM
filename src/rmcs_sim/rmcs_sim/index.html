@@ -173,7 +173,11 @@
     main {
       padding: 14px;
       display: grid;
-      grid-template-columns: clamp(212px, 17vw, 282px) minmax(0, 1fr) clamp(267px, 20vw, 330px);
+      grid-template-columns: clamp(212px, 17vw, 282px) minmax(0, 1fr) clamp(
+          267px,
+          20vw,
+          330px
+        );
       gap: 14px;
       max-width: 2050px;
       margin: auto;
@@ -945,7 +949,11 @@
         min-height: calc(100vh - 50px);
         padding: 8px;
         gap: 9px;
-        grid-template-columns: clamp(193px, 17vw, 285px) minmax(0, 1fr) clamp(250px, 22vw, 356px);
+        grid-template-columns: clamp(193px, 17vw, 285px) minmax(0, 1fr) clamp(
+            250px,
+            22vw,
+            356px
+          );
       }
       .score {
         min-height: 84px;
@@ -1048,11 +1056,149 @@
         height: 27px;
       }
     }
+    body.home-testing main {
+      grid-template-columns: clamp(280px, 23vw, 340px) minmax(0, 1fr) clamp(
+          267px,
+          20vw,
+          330px
+        );
+    }
+    body.home-testing #center {
+      align-self: start;
+    }
+    body.home-testing #left {
+      height: calc(100vh - 94px);
+    }
+    #homePanel {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex: 1;
+      min-height: 0;
+    }
+    #homePanel .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #homePanel p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    #homeTable {
+      max-height: none;
+      min-height: 120px;
+      flex: 1;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    #homePanel > :not(#homeTable):not(#homeDetails) {
+      flex-shrink: 0;
+    }
+    #homeTable button {
+      display: block;
+      width: 100%;
+      height: auto;
+      text-align: left;
+      padding: 9px;
+      margin-bottom: 5px;
+      border: 1px solid #dce3ea;
+      background: #f8fafc;
+      line-height: 1.7;
+    }
+    #homeTable button.selected {
+      background: #e3f8ed;
+      border-color: #13a56b;
+    }
+    #homeTable button.preview {
+      box-shadow: inset 0 0 0 2px #2688f5;
+    }
+    #homeTable button span {
+      float: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #homeTable small {
+      display: block;
+      color: #5f7186;
+      font-size: 11px;
+    }
+    #homeDetails {
+      background: #f2f6fb;
+      border: 1px solid #dce3ea;
+      padding: 10px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    #homeDetails {
+      max-height: 45vh;
+      min-height: 80px;
+      flex: 0 1 auto;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    .semanticRegion {
+      border-top: 1px solid #dce3ea;
+      padding: 6px 0;
+    }
+    .semanticRegion p {
+      font-size: 11px;
+    }
+    #homeDetails .semanticRegion p {
+      max-height: none;
+      overflow: visible;
+    }
+    #homeDetails:empty {
+      display: none;
+    }
+    #homeDetails .line {
+      gap: 8px;
+      padding: 3px 0;
+    }
+    #homeDetails .line b {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #homeDetails details p {
+      max-height: 90px;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      padding-top: 5px;
+    }
+    #homeDetails .formula {
+      padding: 7px 0;
+      color: #086447;
+      font-weight: 600;
+    }
+    @media (max-width: 990px) {
+      body.home-testing main {
+        grid-template-columns: minmax(0, 1fr) 254px;
+      }
+      body.home-testing #left {
+        height: auto;
+      }
+      #homeTable {
+        max-height: 360px;
+      }
+      #homePanel {
+        grid-column: 1/-1;
+      }
+    }
+    @media (max-width: 620px) {
+      body.home-testing main {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   </style>
   <header>
     <div class="brand">
       <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
-        <path d="M18 2 33 11v15L18 34 3 26V11Z" stroke="#68e4c2" stroke-width="2.7" />
+        <path
+          d="M18 2 33 11v15L18 34 3 26V11Z"
+          stroke="#68e4c2"
+          stroke-width="2.7"
+        />
         <path d="M18 8 27 23H9Z" fill="#68e4c2" />
         <path d="M18 16 22 23H14Z" fill="#142031" /></svg
       ><b>RM 27</b><i></i>哨兵仿真台 <span id="online">连接中</span>
@@ -1064,8 +1210,18 @@
         <option value="4">4× 速度</option>
       </select>
       <button id="reset">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M14 2v5H9m5 0a6 6 0 1 0-.6 3.6" stroke="currentColor" stroke-width="1.6" />
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M14 2v5H9m5 0a6 6 0 1 0-.6 3.6"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
         </svg>
         重置
       </button>
@@ -1076,10 +1232,17 @@
   <main>
     <aside id="left">
       <section class="panel" id="strategies">
-        <div class="line"><h2>策略选择</h2><span class="dim">双方开局</span></div>
+        <div class="line">
+          <h2>策略选择</h2>
+          <span class="dim">双方开局</span>
+        </div>
         <div class="strategyChoices">
-          <label class="R">红方<select id="strategyR" aria-label="红方策略" disabled></select></label>
-          <label class="B">蓝方<select id="strategyB" aria-label="蓝方策略" disabled></select></label>
+          <label class="R"
+            >红方<select id="strategyR" aria-label="红方策略" disabled></select
+          ></label>
+          <label class="B"
+            >蓝方<select id="strategyB" aria-label="蓝方策略" disabled></select
+          ></label>
         </div>
         <p class="dim" id="strategyHint"></p>
       </section>
@@ -1096,10 +1259,54 @@
         </div>
         <div class="logsWrap"><div id="logs"></div></div>
         <div class="bottom">
-          <div class="line"><b>队伍统计</b><span class="dim">累计有效伤害</span></div>
+          <div class="line">
+            <b>队伍统计</b><span class="dim">累计有效伤害</span>
+          </div>
           <div id="stats"></div>
         </div>
       </section>
+      <div class="panel" id="homePanel" hidden>
+        <div class="line">
+          <h2>候选路径</h2>
+          <span id="homeStatus" class="dim"></span>
+        </div>
+        <p class="dim">
+          仅被测哨兵移动，其余车辆静止；自动发射仍按各车设置。暂停摆位后计算路线，改动位置或属性会清除旧结果。
+        </p>
+        <div class="options">
+          <button id="homePlan">计算路线</button
+          ><button id="homeRun" class="primary">执行最安全路线</button
+          ><button id="homeExport">导出结果</button
+          ><label
+            ><input
+              id="homeAlternatives"
+              type="checkbox"
+              checked
+            />候选路线</label
+          >
+        </div>
+        <label class="dim"
+          ><input
+            id="homeTopology"
+            type="checkbox"
+            checked
+          />显示路网标点与连接</label
+        >
+        <label class="dim"
+          ><input
+            id="homeHazards"
+            type="checkbox"
+            checked
+          />显示洞口危险区</label
+        >
+        <p id="homeSummary" class="dim"></p>
+        <div class="dim">
+          点击列表查看评分和地图路线。绿：最低分 · 蓝：预览 · 灰：前列候选 ·
+          橙：实际轨迹
+        </div>
+        <div id="homeDetails"></div>
+        <div id="homeTable" aria-label="候选路径列表"></div>
+      </div>
     </aside>
     <section id="center">
       <div class="panel score">
@@ -1116,19 +1323,27 @@
           <h2>战场视图</h2>
           <div class="options">
             <label><input type="checkbox" id="showZones" checked />阵地</label
-            ><label><input type="checkbox" id="showAim" checked />云台范围</label
+            ><label
+              ><input type="checkbox" id="showAim" checked />云台范围</label
             ><label><input type="checkbox" id="showTags" checked />编号</label
             ><span id="xy" class="num">28 × 15 m</span>
           </div>
         </div>
         <div class="fieldWrap">
-          <canvas id="field" width="1960" height="1050" aria-label="2D 比赛场地"></canvas>
+          <canvas
+            id="field"
+            width="1960"
+            height="1050"
+            aria-label="2D 比赛场地"
+          ></canvas>
           <div id="result" hidden></div>
         </div>
         <div class="legend">
-          <span><i class="sample wall"></i>障碍</span><span><i class="sample"></i>阵地范围</span
+          <span><i class="sample wall"></i>障碍</span
+          ><span><i class="sample"></i>阵地范围</span
           ><span><i class="sample supply"></i>补给区</span>
-          <span><i class="sample goal"></i>哨兵目的地</span><span>选中后点空地移位 · 右键转云台</span>
+          <span><i class="sample goal"></i>哨兵目的地</span
+          ><span>选中后点空地移位 · 右键转云台</span>
         </div>
       </div>
       <div class="panel zones">
@@ -1155,16 +1370,46 @@
         </div>
         <form id="edit">
           <div class="row">
-            <label>X 坐标 / m<input id="x" type="number" step="any" min="0" max="28" required /></label
-            ><label>Y 坐标 / m<input id="y" type="number" step="any" min="0" max="15" required /></label>
+            <label
+              >X 坐标 / m<input
+                id="x"
+                type="number"
+                step="any"
+                min="0"
+                max="28"
+                required /></label
+            ><label
+              >Y 坐标 / m<input
+                id="y"
+                type="number"
+                step="any"
+                min="0"
+                max="15"
+                required
+            /></label>
           </div>
           <div class="row">
-            <label>当前血量<input id="hp" type="number" min="0" required /></label
-            ><label>允许发弹量<input id="allowance" type="number" min="0" max="99999" required /></label>
+            <label
+              >当前血量<input id="hp" type="number" min="0" required /></label
+            ><label
+              >允许发弹量<input
+                id="allowance"
+                type="number"
+                min="0"
+                max="99999"
+                required
+            /></label>
           </div>
           <div class="row">
-            <label>云台朝向 / °<input id="yaw" type="number" step="any" required /></label
-            ><label class="check"><input id="auto" type="checkbox" />自动发射</label>
+            <label
+              >云台朝向 / °<input
+                id="yaw"
+                type="number"
+                step="any"
+                required /></label
+            ><label class="check"
+              ><input id="auto" type="checkbox" />自动发射</label
+            >
           </div>
           <div class="row controls">
             <button type="button" id="undo">还原</button
@@ -1182,14 +1427,23 @@
           <button data-mode="ai">自动</button>
           <button data-mode="static">静止</button>
           <button data-mode="manual">手动</button>
-          <button data-mode="ros">ROS 2</button>
+          <button data-mode="ros">ROS 2</button
+          ><button data-mode="intent">意图</button
+          ><button data-mode="return_home">回家测试</button>
         </div>
+        <label id="intentPanel" class="tip" hidden
+          >哨兵意图<select id="sentryIntent" style="width: 100%"></select
+        ></label>
         <div class="tip"><b id="decision"></b><span id="hint"></span></div>
         <div id="telemetry" class="readout"></div>
       </div>
       <div class="rightFoot">
-        <div class="line"><span id="seed"></span><span class="num" id="tick"></span></div>
-        <div class="line"><span>世界坐标 · 左下原点</span><span>+X 向右　+Y 向上</span></div>
+        <div class="line">
+          <span id="seed"></span><span class="num" id="tick"></span>
+        </div>
+        <div class="line">
+          <span>世界坐标 · 左下原点</span><span>+X 向右　+Y 向上</span>
+        </div>
       </div>
     </section>
   </main>
@@ -1201,7 +1455,14 @@
       ctx = field.getContext("2d");
     const sideName = { R: "红", B: "蓝" },
       colors = { R: "#dc393f", B: "#176bdb" },
-      modes = { ai: "自动", static: "静止", manual: "手动", ros: "ROS 2" };
+      modes = {
+        ai: "自动",
+        static: "静止",
+        manual: "手动",
+        ros: "ROS 2",
+        intent: "哨兵意图",
+        return_home: "回家测试",
+      };
     const events = {
       system: "系统",
       decision: "决策",
@@ -1214,7 +1475,12 @@
       supply: "补给",
     };
     const keys = new Set(),
-      names = { R_outpost: "红侧前哨", B_outpost: "蓝侧前哨", R_base: "红侧基地", B_base: "蓝侧基地" };
+      names = {
+        R_outpost: "红侧前哨",
+        B_outpost: "蓝侧前哨",
+        R_base: "红侧基地",
+        B_base: "蓝侧基地",
+      };
     let M,
       S,
       sel = "R7",
@@ -1233,7 +1499,8 @@
     const pad = (x) => String(x).padStart(2, "0"),
       time = (s) => pad(Math.floor(s / 60)) + ":" + pad(Math.floor(s % 60));
     const pct = (x) => Math.max(0, Math.min(100, x * 100)) + "%";
-    const track = (v) => '<div class="track"><i style="width:' + pct(v) + '"></i></div>';
+    const track = (v) =>
+      '<div class="track"><i style="width:' + pct(v) + '"></i></div>';
     const px = (x) => x * 70,
       py = (y) => (15 - y) * 70;
     function toast(t) {
@@ -1273,7 +1540,10 @@
         S = data;
         $("online").className = "";
         $("online").textContent =
-          (M.ros ? "ROS 2 已连接" : "本地预览") + " · " + 1000 / M.cfg.step_ms + " Hz";
+          (M.ros ? "ROS 2 已连接" : "本地预览") +
+          " · " +
+          1000 / M.cfg.step_ms +
+          " Hz";
         render();
       } catch (e) {
         $("online").className = "off";
@@ -1293,7 +1563,8 @@
       const r = S.robots[sel];
       if (
         dirty ||
-        ($("edit").contains(document.activeElement) && document.activeElement.tagName === "INPUT")
+        ($("edit").contains(document.activeElement) &&
+          document.activeElement.tagName === "INPUT")
       )
         return;
       for (const k of ["x", "y", "hp", "allowance", "yaw"])
@@ -1316,7 +1587,13 @@
       const base = S.positions[t + "_base"],
         out = S.positions[t + "_outpost"];
       const row = (label, v, max) =>
-        '<div class="metric"><span>' + label + "</span>" + track(v / max) + "<b>" + v + "</b></div>";
+        '<div class="metric"><span>' +
+        label +
+        "</span>" +
+        track(v / max) +
+        "<b>" +
+        v +
+        "</b></div>";
       return (
         '<div class="scoreLabel">' +
         sideName[t] +
@@ -1340,7 +1617,9 @@
         .filter(
           (e) =>
             filter === "all" ||
-            (filter === "combat" ? ["hit", "miss", "down"].includes(e.kind) : e.kind === filter),
+            (filter === "combat"
+              ? ["hit", "miss", "down"].includes(e.kind)
+              : e.kind === filter),
         )
         .slice(-150)
         .reverse();
@@ -1361,31 +1640,62 @@
           .join("") || '<p class="dim" style="padding:18px 0">暂无相关事件</p>';
     }
     function active(id, attr, val) {
-      for (const el of $(id).children) el.classList.toggle("active", el.dataset[attr] === val);
+      for (const el of $(id).children)
+        el.classList.toggle("active", el.dataset[attr] === val);
     }
     function render() {
       const r = S.robots[sel],
         t = sel[0];
+      const homeTeam = ["R", "B"].find(
+        (t) => S.strategies[t] === "return_home",
+      );
+      renderHome(homeTeam);
       $("time").textContent = time(Math.ceil(S.remaining_s));
       $("red").innerHTML = scores("R");
       $("blue").innerHTML = scores("B");
-      $("phase").textContent = S.result ? "已结束" : S.running ? "运行中" : "已暂停";
+      $("phase").textContent = S.result
+        ? "已结束"
+        : S.running
+          ? "运行中"
+          : "已暂停";
       $("phase").className = S.running ? "live" : "";
-      $("play").textContent = S.running ? "Ⅱ 暂停" : S.tick ? "▶ 继续" : "▶ 开始";
+      $("play").textContent = S.running
+        ? "Ⅱ 暂停"
+        : S.tick
+          ? "▶ 继续"
+          : "▶ 开始";
       $("play").className = S.running ? "on" : "";
       $("play").disabled = savingStrategy || !!S.result;
       $("step").disabled = savingStrategy || S.running || !!S.result;
       $("speed").value = S.speed;
+      $("intentPanel").hidden =
+        sel[1] !== "7" || S.strategies[sel[0]] !== "intent";
+      $("sentryIntent").value = S.sentry_intents[sel] || "cruise-at-highland";
+      $("sentryIntent").disabled = !!S.result;
+      for (const button of $("mode").children) {
+        button.hidden =
+          button.dataset.mode === "intent" &&
+          (sel[1] !== "7" || S.strategies[sel[0]] !== "intent");
+        if (button.dataset.mode === "return_home")
+          button.hidden = !homeTeam || sel !== homeTeam + "7";
+        button.disabled =
+          !!homeTeam ||
+          (S.strategies[sel[0]] === "intent" &&
+            button.dataset.mode !== (sel[1] === "7" ? "intent" : "ai"));
+      }
       for (const team of ["R", "B"]) {
         const choice = $("strategy" + team);
         choice.disabled = savingStrategy || S.running || !!S.result;
-        if (!savingStrategy && choice.value !== S.strategies[team]) choice.value = S.strategies[team];
+        if (!savingStrategy && choice.value !== S.strategies[team])
+          choice.value = S.strategies[team];
       }
       $("strategyHint").textContent = S.result
         ? "重置后可调整策略"
         : S.running
           ? "暂停后可调整策略"
-          : "仅对自动控制的车辆生效";
+          : homeTeam
+            ? "回家测试仅控制单方哨兵"
+            : "仅对自动控制的车辆生效";
       $("result").textContent = S.result;
       $("result").hidden = !S.result;
       $("zones").innerHTML = ["R_base", "R_outpost", "B_outpost", "B_base"]
@@ -1393,7 +1703,11 @@
           const a = S.positions[k],
             p = a.progress,
             owner = a.controller;
-          const status = a.contested ? "争夺暂停" : owner !== a.owner ? "临时控制" : "完全控制";
+          const status = a.contested
+            ? "争夺暂停"
+            : owner !== a.owner
+              ? "临时控制"
+              : "完全控制";
           const extra = k.endsWith("base")
             ? a.shield
               ? "保护中"
@@ -1457,22 +1771,44 @@
           b._last = content;
         }
       }
-      $("which").textContent = sideName[t] + " " + sel[1] + " · " + M.cfg.roles[sel[1]].name;
-      $("life").textContent = r.alive ? "存活  " + r.hp + " / " + r.max_hp : "已阵亡";
-      const ai = r.mode === "ai",
+      $("which").textContent =
+        sideName[t] + " " + sel[1] + " · " + M.cfg.roles[sel[1]].name;
+      $("life").textContent = r.alive
+        ? "存活  " + r.hp + " / " + r.max_hp
+        : "已阵亡";
+      const ai = ["ai", "intent"].includes(r.mode),
         decision = ai && r.alive && S.decisions[sel];
-      $("inputStatus").textContent = ai ? "自动 · " + M.strategies[S.strategies[t]] : modes[r.mode];
+      $("inputStatus").textContent =
+        r.mode === "intent"
+          ? "哨兵意图"
+          : ai
+            ? "自动 · " + M.strategies[S.strategies[t]]
+            : modes[r.mode];
       $("decision").textContent = decision ? decision.action + "  " : "";
       $("hint").textContent = {
-        ai: !r.alive ? "已阵亡，停止决策。" : decision ? decision.reason : "比赛推进时自动决策。",
+        return_home: "在左侧计算并执行回家路线。",
+        intent: decision ? decision.reason : "选择哨兵意图",
+        ai: !r.alive
+          ? "已阵亡，停止决策。"
+          : decision
+            ? decision.reason
+            : "比赛推进时自动决策。",
         manual: "按住 W A S D 移动，Q / E 转云台。",
         static: "保持位置和朝向，自动发射可独立设置。",
         ros: M.ros
-          ? "/rm_sim/cmd · " + sel + " · " + M.cfg.command_ttl_ms + " ms 超时停止"
+          ? "/rm_sim/cmd · " +
+            sel +
+            " · " +
+            M.cfg.command_ttl_ms +
+            " ms 超时停止"
           : "本地预览未连接 ROS 2",
       }[r.mode];
       const info = (a, b) =>
-        '<div class="line"><span>' + a + '</span><b class="num">' + b + "</b></div>";
+        '<div class="line"><span>' +
+        a +
+        '</span><b class="num">' +
+        b +
+        "</b></div>";
       $("telemetry").innerHTML =
         info("速度 m/s", r.vx.toFixed(2) + " , " + r.vy.toFixed(2)) +
         info("射击目标", names[r.target_id] || r.target_id || "无") +
@@ -1504,7 +1840,8 @@
       c.stroke();
       c.fillStyle = "#445369";
       for (let i = 0; i < 150; i++)
-        for (let j = 0; j < 280; j++) if (M.grid[i][j] !== ".") c.fillRect(j * 7, i * 7, 7, 7);
+        for (let j = 0; j < 280; j++)
+          if (M.grid[i][j] !== ".") c.fillRect(j * 7, i * 7, 7, 7);
       c.font = "bold 22px monospace";
       c.fillStyle = "#d0dce9";
       c.fillText("28 × 15 m", 28, 58);
@@ -1539,15 +1876,22 @@
     }
     function drawZones() {
       for (const [k, z] of Object.entries(M.sites)) {
+        if (k.includes("_intent_")) continue;
         const a = S.positions[k],
           supply = k.endsWith("supply"),
           x = px(z.x),
           y = py(z.y);
-        const col = z.capture === false
-          ? "#8a8995"
-          : supply
-          ? "#13856f"
-          : colors[a?.controller || S.positions[k[0] + (k.endsWith("fortress") ? "_base" : "_outpost")].controller];
+        const col =
+          z.capture === false
+            ? "#8a8995"
+            : supply
+              ? "#13856f"
+              : colors[
+                  a?.controller ||
+                    S.positions[
+                      k[0] + (k.endsWith("fortress") ? "_base" : "_outpost")
+                    ].controller
+                ];
         if ($("showZones").checked) {
           ctx.save();
           ctx.setLineDash([12, 8]);
@@ -1563,9 +1907,15 @@
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
-          } else if (z.radius) circle(x, y, px(z.radius), col + "13", col + "b0");
+          } else if (z.radius)
+            circle(x, y, px(z.radius), col + "13", col + "b0");
           else {
-            let args = [x - 35 * z.width, y - 35 * z.height, px(z.width), px(z.height)];
+            let args = [
+              x - 35 * z.width,
+              y - 35 * z.height,
+              px(z.width),
+              px(z.height),
+            ];
             ctx.fillRect(...args);
             ctx.strokeRect(...args);
           }
@@ -1612,13 +1962,216 @@
       ctx.strokeStyle = color + "88";
       ctx.stroke();
     }
+    function renderHome(team) {
+      $("homePanel").hidden = !team;
+      $("matchLog").hidden = !!team;
+      document.body.classList.toggle("home-testing", !!team);
+      if (!team) return;
+      const h = S.return_home;
+      const statuses = {
+        planned: "已规划",
+        executing: S.running ? "执行中" : "已暂停",
+        arrived: "已到家",
+        dead: "哨兵阵亡",
+        finished: "比赛结束",
+      };
+      $("homeStatus").textContent =
+        team + "7 · " + (h ? statuses[h.status] : "等待规划");
+      $("homePlan").disabled = S.running || !!S.result;
+      $("homeRun").disabled =
+        S.running ||
+        !!S.result ||
+        (!!h && ["arrived", "dead", "finished"].includes(h.status));
+      $("homeExport").disabled = !h;
+      $("homeSummary").textContent = h
+        ? `${h.truncated ? "搜索已截断 · " : "全部搜索完成 · "}${h.total} 条候选，最低分 #${h.selected_id}。用时 ${h.elapsed_s.toFixed(1)} s · 实走 ${h.distance_travelled.toFixed(2)} m · 净损血 ${h.hp_lost} HP`
+        : "请摆放双方机器人后点击计算路线。评分参数：config/return_home_scoring.yaml";
+      if (!h) {
+        $("homeTable").innerHTML = "";
+        $("homeDetails").innerHTML = "";
+        $("homeTable").dataset.signature = "";
+        return;
+      }
+      const signature = `${h.episode}/${h.revision}/${h.planned_tick}/${h.selected_id}/${h.preview_id}/${h.total}/${h.candidates[0].score}`;
+      if ($("homeTable").dataset.signature === signature) return;
+      $("homeTable").dataset.signature = signature;
+      const c = h.candidates.find((c) => c.id === h.preview_id),
+        p = h.parameters;
+      const row = (name, value) =>
+        `<div class="line"><span>${name}</span><b>${value}</b></div>`;
+      const roles = (ids) =>
+        ["1", "3", "4", "7"]
+          .map((n) => `${n}号 ×${ids.filter((id) => id[1] === n).length}`)
+          .join(" · ");
+      $("homeDetails").innerHTML =
+        `<b>路径 #${c.id} · 第 ${c.rank} 名${c.id === h.selected_id ? " · 最低分" : " · 预览"}</b>` +
+        row("总分（越低越优先）", c.score.toFixed(3)) +
+        row(
+          "距离",
+          `${c.distance.toFixed(2)} m × ${p.scoring.distance_weight} = ${c.distance_cost.toFixed(2)}`,
+        ) +
+        row(
+          "累计净风险",
+          `${c.exposure.toFixed(3)} × ${p.scoring.enemy_exposure_weight} = ${c.risk_cost.toFixed(2)}`,
+        ) +
+        row(
+          "峰值风险",
+          `${c.peak.toFixed(3)} × ${p.scoring.peak_risk_weight} = ${c.peak_cost.toFixed(2)}`,
+        ) +
+        row("洞口风险代价", (c.semantic_cost || 0).toFixed(2)) +
+        `<div class="formula">${c.distance_cost.toFixed(2)} + ${c.risk_cost.toFixed(2)} + ${c.peak_cost.toFixed(2)} + ${(c.semantic_cost || 0).toFixed(2)} = ${c.score.toFixed(2)}</div>` +
+        semanticDetails(c, h) +
+        row("原始敌方暴露积分", c.enemy_exposure.toFixed(3)) +
+        row("队友支援积分", c.support.toFixed(3)) +
+        row("队友抵扣比例", p.scoring.teammate_discount) +
+        `<p>敌人：${c.enemies.join("、") || "无"}<br>${roles(c.enemies)}<br>队友：${c.allies.join("、") || "无"}<br>${roles(c.allies)}</p>` +
+        `<details><summary>权重与 ${c.nodes.length - 1} 个途经节点</summary><p>敌方权重 ${Object.entries(
+          p.enemy_weights,
+        )
+          .map(([n, w]) => n + "号 " + w)
+          .join(" · ")}<br>队友权重 ${Object.entries(p.teammate_weights)
+          .map(([n, w]) => n + "号 " + w)
+          .join(
+            " · ",
+          )}<br>影响半径 ${p.sampling.influence_radius_m} m；采样 ${p.sampling.interval_m} m；${p.sampling.require_line_of_sight ? "检查遮挡" : "忽略遮挡"}<br>${c.nodes.map((n) => (n === "@start" ? "当前位置" : Object.keys(h.topology.points).indexOf(n) + 1 + ". " + h.topology.labels[n])).join(" → ")}</p></details>`;
+      $("homeTable").innerHTML = h.candidates
+        .map(
+          (c) =>
+            `<button data-route="${c.id}" class="${c.id === h.selected_id ? "selected" : ""} ${c.id === h.preview_id ? "preview" : ""}"><b>${c.rank}. 路径 #${c.id}</b><span>${c.score.toFixed(2)} 分</span><small>${c.distance.toFixed(1)} m · 洞口 ${(c.semantic_cost || 0).toFixed(1)} 分 · 敌 ${c.enemies.length} / 友 ${c.allies.length}${c.id === h.selected_id ? " · 最低分" : ""}</small></button>`,
+        )
+        .join("");
+    }
+    function semanticDetails(c, h) {
+      if (!h.semantic_hazards?.enabled)
+        return '<p class="dim">洞口机制未启用</p>';
+      if (!c.semantic_regions?.length)
+        return '<p class="dim">这条路径未经过洞口危险区</p>';
+      const config = h.parameters.semantic_hazards;
+      return (
+        '<details id="semanticDetails" open><summary>洞口加分详情</summary>' +
+        c.semantic_regions
+          .map((r) => {
+            const region = h.semantic_hazards.map.regions.find(
+              (z) => z.name === r.name,
+            );
+            const weights = config.regions[r.name];
+            const threat = h.semantic_hazards.threats[r.name];
+            const enemies =
+              [...threat.enemies]
+                .sort((a, b) => b.contribution - a.contribution)
+                .map(
+                  (e) =>
+                    `${e.robot_id}：距区域 ${e.distance_m.toFixed(2)} m，权重 ${e.weight}，${{ visible: "可见", occluded: "遮挡", unchecked: "未检查遮挡", out_of_range: "范围外" }[e.visibility]}，贡献 ${e.contribution.toFixed(3)}`,
+                )
+                .join("<br>") || "影响范围内无存活敌人";
+            return `<details class="semanticRegion" data-hazard="${r.name}" open><summary>${region.label} · +${r.cost.toFixed(2)} 分</summary><p>${r.entries} 次进入 / ${r.visits} 次经过${r.start_inside ? "（起点在区内，首次免进入分）" : ""}<br>进入：${r.entries} × ${weights.entry_cost} = ${r.entry_cost.toFixed(2)}<br>暴露：${r.length_m.toFixed(2)} m × ${weights.exposure_cost_per_m} = ${r.exposure_cost.toFixed(2)}<br>敌方：${r.threat.toFixed(3)} × ${weights.enemy_threat_weight} × ${r.visits} = ${r.enemy_cost.toFixed(2)}<br>${enemies}</p></details>`;
+          })
+          .join("") +
+        "</details>"
+      );
+    }
+    function drawSemanticHazards() {
+      if (
+        !["R", "B"].some((t) => S.strategies[t] === "return_home") ||
+        !$("homeHazards").checked
+      )
+        return;
+      const h = S.return_home,
+        active = h?.candidates.find((c) => c.id === h.preview_id);
+      if (h && !h.semantic_hazards?.enabled) return;
+      const map = h?.semantic_hazards?.map || M.semantic_hazards;
+      if (!map) return;
+      ctx.save();
+      for (const region of map.regions) {
+        const touched = active?.semantic_regions?.some(
+          (r) => r.name === region.name,
+        );
+        ctx.globalAlpha = touched ? 0.44 : 0.19;
+        ctx.fillStyle = region.color;
+        for (const [row, start, end] of region.runs)
+          ctx.fillRect(
+            px(start / 10),
+            py((150 - row) / 10),
+            (end - start + 1) * 7,
+            7,
+          );
+        ctx.globalAlpha = 1;
+        const [x, y] = region.label_point,
+          threat = h?.semantic_hazards?.threats[region.name]?.threat;
+        textAt(
+          region.short_label +
+            (threat === undefined ? "" : " " + threat.toFixed(1)),
+          px(x),
+          py(y) - 16,
+          20,
+          region.color,
+        );
+      }
+      ctx.restore();
+    }
+    function drawHomeTopology() {
+      if (
+        !["R", "B"].some((t) => S.strategies[t] === "return_home") ||
+        !$("homeTopology").checked
+      )
+        return;
+      const g = M.return_home_graph;
+      ctx.save();
+      ctx.strokeStyle = "#52749765";
+      ctx.lineWidth = 2;
+      for (const e of g.edges) {
+        const a = g.points[e.from],
+          b = g.points[e.to];
+        ctx.beginPath();
+        ctx.moveTo(px(a[0]), py(a[1]));
+        ctx.lineTo(px(b[0]), py(b[1]));
+        ctx.stroke();
+      }
+      Object.entries(g.points).forEach(([id, [x, y]], i) => {
+        circle(px(x), py(y), 9, "#fff", "#416989", 3);
+        textAt(String(i + 1), px(x), py(y) - 17, 19, "#264f70");
+      });
+      ctx.restore();
+    }
+    function drawHomePaths() {
+      const h = S.return_home;
+      if (!h) return;
+      function line(points, color, width, dashed = false) {
+        if (!points || points.length < 2) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        if (dashed) ctx.setLineDash([10, 8]);
+        points.forEach(([x, y], i) =>
+          i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)),
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+      if ($("homeAlternatives").checked)
+        for (const c of h.candidates)
+          if (c.points && c.id !== h.selected_id && c.id !== h.preview_id)
+            line(c.points, "#697f9970", 3, true);
+      const selected = h.candidates.find((c) => c.id === h.selected_id);
+      const preview = h.candidates.find((c) => c.id === h.preview_id);
+      line(selected.points, "#13a56b", 9);
+      if (preview.id !== selected.id) line(preview.points, "#2688f5", 7, true);
+      line(h.trace, "#e58122", 5);
+      const end = selected.points.at(-1);
+      circle(px(end[0]), py(end[1]), 18, "#13a56b", "white", 3);
+      textAt("家", px(end[0]), py(end[1]) - 35, 26, "#08754b");
+    }
     function drawDecisions() {
-      const occupied = [...Object.values(S.robots), ...Object.keys(S.positions).map((k) => M.sites[k])]
-        .map((p) => [px(p.x), py(p.y) - 8, 42, 55]);
+      const occupied = [
+        ...Object.values(S.robots),
+        ...Object.keys(S.positions).map((k) => M.sites[k]),
+      ].map((p) => [px(p.x), py(p.y) - 8, 42, 55]);
       for (const id of ["R7", "B7"]) {
         const unit = S.robots[id],
           { goal } = S.decisions[id] || {};
-        if (unit.mode !== "ai" || !unit.alive || !goal) continue;
+        if (!["ai", "intent"].includes(unit.mode) || !unit.alive || !goal)
+          continue;
         const color = colors[id[0]],
           x = px(goal[0]),
           y = py(goal[1]),
@@ -1649,13 +2202,25 @@
         gap = arrived ? 70 : 34;
       // Try both sides of the destination before covering a robot or the other label.
       const candidates = [
-        [x, y - gap - h], [x, y + gap + h], [x + gap + w, y], [x - gap - w, y],
-        [x + 48 + w, y - 55 - h], [x - 48 - w, y - 55 - h],
-        [x + 48 + w, y + 55 + h], [x - 48 - w, y + 55 + h],
-      ].filter(([u, v]) => u > w && u < field.width - w && v > h && v < field.height - h);
-      const [cx, cy] = candidates.find(([u, v]) =>
-        occupied.every(([a, b, dx, dy]) => Math.abs(u - a) > dx + w || Math.abs(v - b) > dy + h),
-      ) || candidates[0];
+        [x, y - gap - h],
+        [x, y + gap + h],
+        [x + gap + w, y],
+        [x - gap - w, y],
+        [x + 48 + w, y - 55 - h],
+        [x - 48 - w, y - 55 - h],
+        [x + 48 + w, y + 55 + h],
+        [x - 48 - w, y + 55 + h],
+      ].filter(
+        ([u, v]) =>
+          u > w && u < field.width - w && v > h && v < field.height - h,
+      );
+      const [cx, cy] =
+        candidates.find(([u, v]) =>
+          occupied.every(
+            ([a, b, dx, dy]) =>
+              Math.abs(u - a) > dx + w || Math.abs(v - b) > dy + h,
+          ),
+        ) || candidates[0];
       occupied.push([cx, cy, w + 8, h + 8]);
       ctx.beginPath();
       ctx.roundRect(cx - w, cy - h, w * 2, h * 2, 10);
@@ -1671,9 +2236,12 @@
       if (!S) return;
       ctx.drawImage(background, 0, 0);
       drawZones();
+      drawSemanticHazards();
       const unit = S.robots[sel];
       if ($("showAim").checked && unit.alive && unit.auto) drawAim(unit);
       drawDecisions();
+      drawHomeTopology();
+      drawHomePaths();
       for (const [id, g] of Object.entries(S.goals)) {
         const x = px(g[0]),
           y = py(g[1]);
@@ -1717,16 +2285,49 @@
         ctx.stroke();
         ctx.restore();
         circle(x, y, 29, color, "#ffffff", 4);
-        if ($("showTags").checked || !r.alive) textAt(r.alive ? id[1] : "×", x, y - 1, 35, "white");
+        if ($("showTags").checked || !r.alive)
+          textAt(r.alive ? id[1] : "×", x, y - 1, 35, "white");
         ctx.fillStyle = "#203046";
         ctx.fillRect(x - 34, y - 57, 68, 12);
         ctx.fillStyle = "#65efb1";
         ctx.fillRect(x - 31, y - 54, (62 * r.hp) / r.max_hp, 6);
       }
-      if (drag?.moved) circle(px(drag.x), py(drag.y), 30, colors[sel[0]] + "66", "#fff", 4);
+      if (drag?.moved)
+        circle(px(drag.x), py(drag.y), 30, colors[sel[0]] + "66", "#fff", 4);
     }
 
     function wire() {
+      $("homePlan").onclick = async () => {
+        $("homePlan").disabled = true;
+        await send("home_plan");
+        await poll();
+      };
+      $("homeRun").onclick = () => send("play");
+      $("homeAlternatives").onchange = paint;
+      $("homeTopology").onchange = paint;
+      $("homeHazards").onchange = paint;
+      $("homeTable").onclick = async (e) => {
+        const row = e.target.closest("[data-route]");
+        if (row) {
+          await send("home_preview", { id: +row.dataset.route });
+          await poll();
+        }
+      };
+      $("homeExport").onclick = async () => {
+        const h = await (await fetch("/return_home")).json();
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(h, null, 2)], { type: "application/json" }),
+        );
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `return-home-${h.robot_id}-${h.episode}-${h.planned_tick}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      $("sentryIntent").onchange = async (e) => {
+        await send("sentry_intent", { id: sel, intent: e.target.value });
+        await poll();
+      };
       $("play").onclick = () => send(S.running ? "pause" : "play");
       $("step").onclick = () => send("step");
       $("reset").onclick = () => send("reset");
@@ -1766,9 +2367,11 @@
       $("edit").onsubmit = async (e) => {
         e.preventDefault();
         const fields = { auto: $("auto").checked };
-        for (const k of ["x", "y", "hp", "allowance", "yaw"]) fields[k] = +$(k).value;
+        for (const k of ["x", "y", "hp", "allowance", "yaw"])
+          fields[k] = +$(k).value;
         fields.yaw = rad(fields.yaw);
-        for (const k of Object.keys(fields)) if (!changed.has(k)) delete fields[k];
+        for (const k of Object.keys(fields))
+          if (!changed.has(k)) delete fields[k];
         if (!changed.size) {
           toast("当前没有修改");
           return;
@@ -1799,7 +2402,9 @@
           events: logArchive,
         };
         const url = URL.createObjectURL(
-          new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
+          new Blob([JSON.stringify(obj, null, 2)], {
+            type: "application/json",
+          }),
         );
         const a = document.createElement("a");
         a.href = url;
@@ -1809,7 +2414,10 @@
       };
       const point = (e) => {
         const b = field.getBoundingClientRect();
-        return { x: (28 * (e.clientX - b.left)) / b.width, y: (15 * (b.bottom - e.clientY)) / b.height };
+        return {
+          x: (28 * (e.clientX - b.left)) / b.width,
+          y: (15 * (b.bottom - e.clientY)) / b.height,
+        };
       };
       field.onpointerdown = (e) => {
         if (e.button !== 0) return;
@@ -1832,7 +2440,8 @@
         $("xy").textContent = p.x.toFixed(1) + ", " + p.y.toFixed(1);
         if (drag) {
           Object.assign(drag, p);
-          if (Math.hypot(drag.ox - p.x, drag.oy - p.y) > 0.12) drag.moved = true;
+          if (Math.hypot(drag.ox - p.x, drag.oy - p.y) > 0.12)
+            drag.moved = true;
           paint();
         }
       };
@@ -1860,7 +2469,8 @@
           await poll();
         }
       };
-      for (const k of ["showTags", "showZones", "showAim"]) $(k).onchange = paint;
+      for (const k of ["showTags", "showZones", "showAim"])
+        $(k).onchange = paint;
       let lastKey = false;
       function drive() {
         const r = S.robots[sel];
@@ -1904,6 +2514,8 @@
     }
     async function init() {
       M = await (await fetch("/meta")).json();
+      for (const [key, label] of Object.entries(M.sentry_intents))
+        $("sentryIntent").add(new Option(label, key));
       background = makeBackground();
       for (const team of ["R", "B"])
         for (const [k, v] of Object.entries(M.strategies))
