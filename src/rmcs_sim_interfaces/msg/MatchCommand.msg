@@ -1,3 +1,3 @@
-# play / pause / step / reset (scenario is optional for reset)
+# play / pause / step / reset / home_plan (scenario is optional for reset)
 string action
 string scenario
