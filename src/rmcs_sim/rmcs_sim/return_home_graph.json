@@ -1,0 +1,530 @@
+{
+  "version": 2,
+  "source": "Manually marked against current RM_SIM field.json; no RMCS coordinates reused",
+  "points": {
+    "R_HOME": [
+      2.45,
+      2.95
+    ],
+    "R_LOWER": [
+      3.25,
+      5.15
+    ],
+    "R_BASE_W": [
+      0.85,
+      7.5
+    ],
+    "R_BASE_N": [
+      2.45,
+      9.25
+    ],
+    "R_BASE_E": [
+      4.45,
+      7.5
+    ],
+    "R_UPPER": [
+      4.55,
+      10.25
+    ],
+    "R_FORT_N": [
+      6.65,
+      9.65
+    ],
+    "R_FORT_S": [
+      6.65,
+      5.35
+    ],
+    "R_WALL": [
+      8.45,
+      7.5
+    ],
+    "TOP_W": [
+      9.45,
+      13.45
+    ],
+    "TOP_M": [
+      13.75,
+      13.45
+    ],
+    "TOP_E": [
+      16.75,
+      13.45
+    ],
+    "TOP_GATE": [
+      18.65,
+      13.45
+    ],
+    "B_GATE": [
+      18.65,
+      11.75
+    ],
+    "C_NW": [
+      11.45,
+      10.15
+    ],
+    "C_NE": [
+      16.55,
+      10.15
+    ],
+    "C_W": [
+      11.15,
+      7.5
+    ],
+    "N_ACCESS": [
+      15.85,
+      11.65
+    ],
+    "B_HOME": [
+      25.55,
+      12.05
+    ],
+    "B_UPPER": [
+      24.75,
+      9.85
+    ],
+    "B_LOWER": [
+      23.45,
+      4.75
+    ],
+    "B_BASE_E": [
+      27.15,
+      7.5
+    ],
+    "B_BASE_S": [
+      25.55,
+      5.75
+    ],
+    "B_BASE_W": [
+      23.55,
+      7.5
+    ],
+    "B_FORT_S": [
+      21.35,
+      5.35
+    ],
+    "B_FORT_N": [
+      21.35,
+      9.65
+    ],
+    "B_WALL": [
+      19.55,
+      7.5
+    ],
+    "BOTTOM_E": [
+      18.55,
+      1.55
+    ],
+    "BOTTOM_M": [
+      14.25,
+      1.55
+    ],
+    "BOTTOM_W": [
+      11.25,
+      1.55
+    ],
+    "BOTTOM_GATE": [
+      9.35,
+      1.55
+    ],
+    "R_GATE": [
+      9.35,
+      3.25
+    ],
+    "C_SE": [
+      16.55,
+      4.85
+    ],
+    "C_SW": [
+      11.45,
+      4.85
+    ],
+    "C_E": [
+      16.85,
+      7.5
+    ],
+    "S_ACCESS": [
+      12.15,
+      3.35
+    ],
+    "R_REAR_CORNER": [
+      4.25,
+      3.25
+    ],
+    "R_REAR": [
+      4.25,
+      1.05
+    ],
+    "TOP_REAR_W": [
+      9.65,
+      14.45
+    ],
+    "TOP_REAR_E": [
+      15.85,
+      14.45
+    ],
+    "B_REAR_CORNER": [
+      23.75,
+      11.75
+    ],
+    "B_REAR": [
+      23.75,
+      13.95
+    ],
+    "BOTTOM_REAR_E": [
+      18.35,
+      0.55
+    ],
+    "BOTTOM_REAR_W": [
+      12.15,
+      0.55
+    ],
+    "R_NOTCH": [
+      8.65,
+      1.75
+    ],
+    "B_NOTCH": [
+      19.35,
+      13.25
+    ]
+  },
+  "labels": {
+    "R_HOME": "红方补给",
+    "B_HOME": "蓝方补给",
+    "R_GATE": "左下窄口",
+    "B_GATE": "右上窄口",
+    "TOP_W": "上路西口",
+    "TOP_M": "上路中段",
+    "TOP_E": "上路东口",
+    "TOP_GATE": "右上外口",
+    "BOTTOM_E": "下路东口",
+    "BOTTOM_M": "下路中段",
+    "BOTTOM_W": "下路西口",
+    "BOTTOM_GATE": "左下外口",
+    "N_ACCESS": "中央北入口",
+    "S_ACCESS": "中央南入口",
+    "C_NW": "中央西北",
+    "C_NE": "中央东北",
+    "C_SW": "中央西南",
+    "C_SE": "中央东南",
+    "C_W": "中央西侧",
+    "C_E": "中央东侧",
+    "R_LOWER": "红方南侧连接",
+    "R_BASE_W": "红方基地西侧",
+    "R_BASE_N": "红方基地北侧",
+    "R_BASE_E": "红方基地东侧",
+    "R_UPPER": "红方北侧连接",
+    "R_FORT_N": "红方堡垒北侧",
+    "R_FORT_S": "红方堡垒南侧",
+    "R_WALL": "红方外侧中路",
+    "B_UPPER": "蓝方北侧连接",
+    "B_LOWER": "蓝方南侧连接",
+    "B_BASE_E": "蓝方基地东侧",
+    "B_BASE_S": "蓝方基地南侧",
+    "B_BASE_W": "蓝方基地西侧",
+    "B_FORT_S": "蓝方堡垒南侧",
+    "B_FORT_N": "蓝方堡垒北侧",
+    "B_WALL": "蓝方外侧中路",
+    "R_REAR_CORNER": "红方补给后侧口",
+    "R_REAR": "红方后侧通道",
+    "B_REAR_CORNER": "蓝方补给后侧口",
+    "B_REAR": "蓝方后侧通道",
+    "TOP_REAR_W": "上边线西口",
+    "TOP_REAR_E": "上边线东口",
+    "BOTTOM_REAR_W": "下边线西口",
+    "BOTTOM_REAR_E": "下边线东口",
+    "R_NOTCH": "左下墙角接入",
+    "B_NOTCH": "右上墙角接入"
+  },
+  "edges": [
+    {
+      "from": "R_HOME",
+      "to": "R_LOWER",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_HOME",
+      "to": "R_BASE_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_BASE_W",
+      "to": "R_BASE_N",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_BASE_N",
+      "to": "R_UPPER",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_UPPER",
+      "to": "R_FORT_N",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_FORT_N",
+      "to": "R_WALL",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_WALL",
+      "to": "R_FORT_S",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_FORT_S",
+      "to": "R_LOWER",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_LOWER",
+      "to": "R_BASE_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_BASE_E",
+      "to": "R_BASE_N",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_HOME",
+      "to": "B_UPPER",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_HOME",
+      "to": "B_BASE_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_BASE_E",
+      "to": "B_BASE_S",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_BASE_S",
+      "to": "B_LOWER",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_LOWER",
+      "to": "B_FORT_S",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_FORT_S",
+      "to": "B_WALL",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_WALL",
+      "to": "B_FORT_N",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_FORT_N",
+      "to": "B_UPPER",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_UPPER",
+      "to": "B_BASE_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_BASE_W",
+      "to": "B_BASE_S",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_UPPER",
+      "to": "TOP_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_W",
+      "to": "TOP_M",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_M",
+      "to": "TOP_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_E",
+      "to": "TOP_GATE",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_GATE",
+      "to": "B_GATE",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_GATE",
+      "to": "B_FORT_N",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_GATE",
+      "to": "B_WALL",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_LOWER",
+      "to": "BOTTOM_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_E",
+      "to": "BOTTOM_M",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_M",
+      "to": "BOTTOM_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_W",
+      "to": "BOTTOM_GATE",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_GATE",
+      "to": "R_GATE",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_GATE",
+      "to": "R_FORT_S",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_GATE",
+      "to": "R_WALL",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_E",
+      "to": "N_ACCESS",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_W",
+      "to": "S_ACCESS",
+      "kind": "navigate"
+    },
+    {
+      "from": "N_ACCESS",
+      "to": "C_NW",
+      "kind": "navigate"
+    },
+    {
+      "from": "N_ACCESS",
+      "to": "C_NE",
+      "kind": "navigate"
+    },
+    {
+      "from": "S_ACCESS",
+      "to": "C_SW",
+      "kind": "navigate"
+    },
+    {
+      "from": "S_ACCESS",
+      "to": "C_SE",
+      "kind": "navigate"
+    },
+    {
+      "from": "C_NW",
+      "to": "C_NE",
+      "kind": "navigate"
+    },
+    {
+      "from": "C_NE",
+      "to": "C_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "C_E",
+      "to": "C_SE",
+      "kind": "navigate"
+    },
+    {
+      "from": "C_SE",
+      "to": "C_SW",
+      "kind": "navigate"
+    },
+    {
+      "from": "C_SW",
+      "to": "C_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "C_W",
+      "to": "C_NW",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_GATE",
+      "to": "R_REAR_CORNER",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_REAR_CORNER",
+      "to": "R_REAR",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_GATE",
+      "to": "B_REAR_CORNER",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_REAR_CORNER",
+      "to": "B_REAR",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_W",
+      "to": "TOP_REAR_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_REAR_W",
+      "to": "TOP_REAR_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "TOP_REAR_E",
+      "to": "TOP_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_E",
+      "to": "BOTTOM_REAR_E",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_REAR_E",
+      "to": "BOTTOM_REAR_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "BOTTOM_REAR_W",
+      "to": "BOTTOM_W",
+      "kind": "navigate"
+    },
+    {
+      "from": "R_NOTCH",
+      "to": "BOTTOM_GATE",
+      "kind": "navigate"
+    },
+    {
+      "from": "B_NOTCH",
+      "to": "TOP_GATE",
+      "kind": "navigate"
+    }
+  ]
+}
