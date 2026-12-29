@@ -57,10 +57,10 @@ class ReturnHomeTest(unittest.TestCase):
                     math.dist(points[a], points[b]),
                 )
 
-    def test_role_weights_support_dead_and_self_exclusion(self):
+    def test_role_weights_dead_and_self_exclusion_and_piecewise_falloff(self):
         config = load_parameters()
+        config["scoring"]["distance_weight"] = 1.0
         config["enemy_weights"] = {"1": 0.3, "3": 1.0, "4": 1.0, "7": 1.5}
-        config["sampling"]["require_line_of_sight"] = False
         own = {"x": 0.0, "y": 0.0, "alive": True}
         scores = {}
         for role in ("1", "3", "4", "7"):
@@ -71,29 +71,70 @@ class ReturnHomeTest(unittest.TestCase):
         self.assertLess(scores["1"], scores["3"])
         self.assertEqual(scores["3"], scores["4"])
         self.assertLess(scores["4"], scores["7"])
+
+        # Allies are ignored completely and have no effect on score or fields.
         robots = {"R7": own, "B7": {"x": 1.0, "y": 0.0, "alive": True}}
         before = RouteScorer(config, robots, "R7").score([(0.0, 0.0), (2.0, 0.0)])
         robots["R3"] = {"x": 1.0, "y": 0.0, "alive": True}
         after = RouteScorer(config, robots, "R7").score([(0.0, 0.0), (2.0, 0.0)])
-        self.assertLess(after["score"], before["score"])
+        self.assertEqual(after["score"], before["score"])
+        self.assertNotIn("allies", after)
+        self.assertNotIn("support", after)
+        self.assertNotIn("enemy_exposure", after)
+
         robots["B7"]["alive"] = False
         none = RouteScorer(config, robots, "R7").score([(0.0, 0.0), (2.0, 0.0)])
         self.assertEqual(none["score"], 2.0)
         self.assertEqual(none["enemies"], [])
-        self.assertEqual(none["allies"], ["R3"])
 
-    def test_distance_integral_and_los(self):
+        # Piecewise linear falloff: 1.0 at 0m, 0.8 at 3m, 0.4 at 4m, 0.0 at >= 5m.
+        scorer = RouteScorer(config, {}, "R7")
+        self.assertAlmostEqual(scorer.influence(0.0), 1.0)
+        self.assertAlmostEqual(scorer.influence(1.5), 0.9)
+        self.assertAlmostEqual(scorer.influence(3.0), 0.8)
+        self.assertAlmostEqual(scorer.influence(4.0), 0.4)
+        self.assertAlmostEqual(scorer.influence(5.0), 0.0)
+        self.assertAlmostEqual(scorer.influence(6.0), 0.0)
+
+    def test_distance_integral_never_checks_walls(self):
         config = load_parameters()
         config["enemy_weights"]["7"] = 1.5
-        config["sampling"]["influence_radius_m"] = 8.0
+        config["sampling"]["influence_radius_m"] = 5.0
         robots = {"B7": {"x": 1.0, "y": 0.0, "alive": True}}
-        with patch("rmcs_sim.return_home.clear", return_value=False):
-            a = RouteScorer(config, robots, "R7").score([(0.0, 0.0), (2.05, 0.0)])
-        self.assertEqual(a["score"], 2.05)
-        config["sampling"]["require_line_of_sight"] = False
-        a = RouteScorer(config, robots, "R7").score([(0.0, 0.0), (2.0, 0.0)])
-        self.assertAlmostEqual(a["exposure"], 1.5 * (2 - 1 / 8))
-        self.assertAlmostEqual(a["score"], a["distance_cost"] + a["risk_cost"] + a["peak_cost"])
+        with patch(
+            "rmcs_sim.return_home.clear", side_effect=AssertionError("scoring must not raycast")
+        ):
+            result = RouteScorer(config, robots, "R7").score([(0.0, 0.0), (2.0, 0.0)])
+        # Piecewise integral over 2m symmetric around B7: 2 * int_0^1 1.5 * (1 - 0.2/3 * d) dd = 2.9
+        self.assertAlmostEqual(result["exposure"], 2.9)
+        self.assertAlmostEqual(
+            result["score"], result["distance_cost"] + result["risk_cost"] + result["peak_cost"]
+        )
+
+        # Linear falloff remains compatible when explicitly configured.
+        linear_cfg = copy.deepcopy(config)
+        linear_cfg["sampling"] = {
+            "interval_m": 0.2,
+            "influence_radius_m": 8.0,
+            "distance_falloff": "linear",
+        }
+        linear_res = RouteScorer(linear_cfg, robots, "R7").score([(0.0, 0.0), (2.0, 0.0)])
+        self.assertAlmostEqual(linear_res["exposure"], 1.5 * (2 - 1 / 8))
+
+    def test_enemy_risk_applies_across_an_actual_wall_without_allies(self):
+        config = load_parameters()
+        point = (4.8, 7.5)
+        self.assertTrue(free(*point) and free(8.3, 7.5))
+        self.assertFalse(clear(*point, 8.3, 7.5))
+        robots = {
+            "B3": {"x": 8.3, "y": 7.5, "alive": True},
+            "R3": {"x": 8.3, "y": 7.5, "alive": True},
+        }
+        risk_val, enemies = RouteScorer(config, robots, "R7").risk(point)
+        # Distance = 3.5m -> piecewise linear factor = 0.8 * (5.0 - 3.5) / (5.0 - 3.0) = 0.6.
+        factor = 0.8 * (5.0 - 3.5) / (5.0 - 3.0)
+        self.assertAlmostEqual(risk_val, config["enemy_weights"]["3"] * factor)
+        self.assertEqual(enemies, {"B3"})
 
     def test_single_side_freeze_exit_and_invalidation(self):
         sim = Match(strategies={"B": "intent"})
@@ -204,16 +245,149 @@ class ReturnHomeTest(unittest.TestCase):
             path.write_text("[]")
             with self.assertRaises(ValueError):
                 load_parameters(path)
+            for bad_bp_m in (0.0, 5.0, -1.0):
+                bad = load_parameters()
+                bad["sampling"]["breakpoint_m"] = bad_bp_m
+                path.write_text(yaml.safe_dump(bad))
+                with self.assertRaises(ValueError):
+                    load_parameters(path)
+            for bad_bp_f in (-0.1, 1.1):
+                bad = load_parameters()
+                bad["sampling"]["breakpoint_factor"] = bad_bp_f
+                path.write_text(yaml.safe_dump(bad))
+                with self.assertRaises(ValueError):
+                    load_parameters(path)
+            bad = load_parameters()
+            bad["teammate_weights"] = {"1": 0.2, "3": 1.5, "4": 1.5, "7": 1.0}
+            path.write_text(yaml.safe_dump(bad))
+            with self.assertRaises(ValueError):
+                load_parameters(path)
+            bad = load_parameters()
+            bad["scoring"]["teammate_discount"] = 0.2
+            path.write_text(yaml.safe_dump(bad))
+            with self.assertRaises(ValueError):
+                load_parameters(path)
 
     def test_dead_sentry_and_already_home(self):
         sim = Match(strategies={"R": "return_home"})
         sim.edit("R7", {"x": 2.45, "y": 2.95})
+        with self.assertRaises(ValueError):
+            sim.control("play")
+        sim.set_home_calculation(True)
         sim.control("play")
         self.assertEqual(sim.home.data["status"], "arrived")
         self.assertFalse(sim.running)
         sim.edit("R7", {"hp": 0})
+        self.assertIsNone(sim.home.data)
+        self.assertTrue(sim.home.enabled)
         with self.assertRaises(ValueError):
             sim.plan_home()
+        sim.set_home_calculation(False)
+        self.assertFalse(sim.home.enabled)
+
+    def test_live_calculation_toggle_edit_and_20hz_dynamic_reroute(self):
+        sim = Match(strategies={"R": "return_home"})
+        for r in sim.robots.values():
+            r["auto"] = False
+        console = Console(sim)
+        self.assertFalse(sim.home.enabled)
+        self.assertFalse(sim.snapshot()["return_home_enabled"])
+        with self.assertRaises(ValueError):
+            console.dispatch({"op": "home_plan"})
+
+        sim.edit("R7", {"x": 24.3, "y": 8.0})
+        for key in ("B1", "B3", "B4", "B7"):
+            sim.edit(key, {"hp": 0})
+        console.dispatch({"op": "home_enable"})
+        self.assertTrue(sim.home.enabled)
+        snap = sim.snapshot()
+        self.assertTrue(snap["return_home_enabled"])
+        self.assertGreater(snap["return_home"]["total"], 100)
+        initial_nodes = list(sim.home.data["candidates"][0]["nodes"])
+        mid_x, mid_y = sim.home.data["candidates"][0]["points"][
+            len(sim.home.data["candidates"][0]["points"]) // 2
+        ]
+
+        # Editing while paused automatically recomputes instead of clearing results.
+        sim.edit("B7", {"x": mid_x, "y": mid_y, "hp": 400})
+        self.assertIsNotNone(sim.home.data)
+        self.assertEqual(sim.home.data["status"], "planned")
+        self.assertNotEqual(sim.home.data["candidates"][0]["nodes"], initial_nodes)
+
+        # Running at 20 Hz recalculates every step while keeping other robots static.
+        stationary = {k: (r["x"], r["y"]) for k, r in sim.robots.items() if k != "R7"}
+        console.dispatch({"op": "play"})
+        prev_tick = sim.home.data["planned_tick"]
+        prev_rev = sim.home.data["revision"]
+        for _ in range(10):
+            console.advance()
+        self.assertEqual(sim.home.data["status"], "executing")
+        self.assertEqual(sim.home.data["planned_tick"], prev_tick + 10)
+        self.assertGreaterEqual(sim.home.data["revision"], prev_rev + 10)
+        self.assertGreater(sim.home.data["distance_travelled"], 0.0)
+        self.assertEqual(
+            stationary,
+            {k: (r["x"], r["y"]) for k, r in sim.robots.items() if k != "R7"},
+        )
+
+        # Pausing mid-run and dragging an enemy preserves execution trace and reroutes.
+        console.dispatch({"op": "pause"})
+        saved_dist = sim.home.data["distance_travelled"]
+        saved_trace_len = len(sim.home.data["trace"])
+        mid_nodes = list(sim.home.data["candidates"][0]["nodes"])
+        pts = sim.home.data["candidates"][0]["points"]
+        block_x, block_y = pts[len(pts) // 2]
+        sim.edit("B3", {"x": block_x, "y": block_y, "hp": 200})
+        self.assertEqual(sim.home.data["status"], "executing")
+        self.assertAlmostEqual(sim.home.data["distance_travelled"], saved_dist)
+        self.assertGreaterEqual(len(sim.home.data["trace"]), saved_trace_len)
+        self.assertNotEqual(sim.home.data["candidates"][0]["nodes"], mid_nodes)
+
+        console.dispatch({"op": "play"})
+        for _ in range(2000):
+            if not sim.running:
+                break
+            console.advance()
+        self.assertEqual(sim.home.data["status"], "arrived")
+        self.assertTrue(inside(sim.robots["R7"], sim.sites["R_supply"]))
+        self.assertGreater(sim.home.data["distance_travelled"], saved_dist)
+
+        # Closing stops live calculation, clears display, and clears velocity.
+        sim.reset()
+        sim.edit("R7", {"x": 24.3, "y": 8.0})
+        console.dispatch({"op": "home_enable"})
+        console.dispatch({"op": "play"})
+        console.advance()
+        self.assertIsNotNone(sim.home.data)
+        console.dispatch({"op": "home_disable"})
+        self.assertFalse(sim.home.enabled)
+        self.assertIsNone(sim.home.data)
+        self.assertEqual(sim.home.path, [])
+        self.assertEqual((sim.robots["R7"]["vx"], sim.robots["R7"]["vy"]), (0.0, 0.0))
+
+    def test_branch_and_bound_and_edge_cache_match_full_scoring(self):
+        config = load_parameters()
+        for team, start, enemy_pos in [
+            ("R", (24.3, 8.0), (9.35, 2.5)),
+            ("R", (14.0, 12.0), (14.0, 13.5)),
+            ("B", (3.7, 7.0), (18.65, 12.2)),
+        ]:
+            sim = Match(strategies={team: "return_home"})
+            sim.edit(team + "7", {"x": start[0], "y": start[1]})
+            enemy = ("B" if team == "R" else "R") + "3"
+            sim.edit(enemy, {"x": enemy_pos[0], "y": enemy_pos[1], "hp": 200})
+            full = sim.home.plan(sim, team, enumerate_all=True)
+            fast = sim.home.plan(sim, team, enumerate_all=False)
+            self.assertEqual(fast["candidates"][0]["nodes"], full["candidates"][0]["nodes"])
+            self.assertAlmostEqual(fast["candidates"][0]["score"], full["candidates"][0]["score"])
+            scorer = RouteScorer(config, sim.robots, team + "7")
+            for candidate in full["candidates"][:10]:
+                direct = scorer.score(candidate["points"])
+                self.assertAlmostEqual(candidate["score"], direct["score"])
+                self.assertAlmostEqual(candidate["exposure"], direct["exposure"])
+                self.assertAlmostEqual(candidate["peak"], direct["peak"])
+                self.assertEqual(candidate["enemies"], direct["enemies"])
+                self.assertEqual(candidate["semantic_regions"], direct["semantic_regions"])
 
 
 if __name__ == "__main__":
