@@ -1082,6 +1082,11 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    #homeEnable.on {
+      background: #dff5ec;
+      border-color: #13a56b;
+      color: #086447;
+    }
     #homePanel p {
       margin: 0;
       font-size: 12px;
@@ -1113,7 +1118,7 @@
       border-color: #13a56b;
     }
     #homeTable button.preview {
-      box-shadow: inset 0 0 0 2px #2688f5;
+      box-shadow: inset 0 0 0 2px #db3e42;
     }
     #homeTable button span {
       float: right;
@@ -1271,10 +1276,11 @@
           <span id="homeStatus" class="dim"></span>
         </div>
         <p class="dim">
-          仅被测哨兵移动，其余车辆静止；自动发射仍按各车设置。暂停摆位后计算路线，改动位置或属性会清除旧结果。
+          仅被测哨兵移动，其余车辆静止；自动发射仍按各车设置。开启实时计算后，摆位修改与 20 Hz 运行中都会自动重算全部候选并动态改道；关闭后停止计算并清除路径显示。
         </p>
         <div class="options">
-          <button id="homePlan">计算路线</button
+          <button id="homeEnable">开启实时计算</button
+          ><button id="homeDisable">关闭实时计算</button
           ><button id="homeRun" class="primary">执行最安全路线</button
           ><button id="homeExport">导出结果</button
           ><label
@@ -1301,7 +1307,7 @@
         >
         <p id="homeSummary" class="dim"></p>
         <div class="dim">
-          点击列表查看评分和地图路线。绿：最低分 · 蓝：预览 · 灰：前列候选 ·
+          点击列表查看评分和地图路线。绿：最低分 · 红：预览 · 灰：前列候选 ·
           橙：实际轨迹
         </div>
         <div id="homeDetails"></div>
@@ -1786,7 +1792,7 @@
             : modes[r.mode];
       $("decision").textContent = decision ? decision.action + "  " : "";
       $("hint").textContent = {
-        return_home: "在左侧计算并执行回家路线。",
+        return_home: "在左侧开启实时计算并执行回家路线。",
         intent: decision ? decision.reason : "选择哨兵意图",
         ai: !r.alive
           ? "已阵亡，停止决策。"
@@ -1968,24 +1974,37 @@
       document.body.classList.toggle("home-testing", !!team);
       if (!team) return;
       const h = S.return_home;
+      const live = !!S.return_home_enabled;
       const statuses = {
-        planned: "已规划",
-        executing: S.running ? "执行中" : "已暂停",
+        planned: live ? "已规划 · 实时" : "已规划",
+        executing: S.running
+          ? live
+            ? "实时执行中"
+            : "执行中"
+          : live
+            ? "已暂停 · 实时"
+            : "已暂停",
         arrived: "已到家",
         dead: "哨兵阵亡",
         finished: "比赛结束",
       };
       $("homeStatus").textContent =
-        team + "7 · " + (h ? statuses[h.status] : "等待规划");
-      $("homePlan").disabled = S.running || !!S.result;
+        team + "7 · " + (h ? statuses[h.status] : live ? "实时等待" : "未开启");
+      $("homeEnable").classList.toggle("on", live);
+      $("homeEnable").disabled = live || !!S.result;
+      $("homeDisable").disabled = !live || !!S.result;
       $("homeRun").disabled =
         S.running ||
         !!S.result ||
-        (!!h && ["arrived", "dead", "finished"].includes(h.status));
+        !live ||
+        !h ||
+        ["arrived", "dead", "finished"].includes(h.status);
       $("homeExport").disabled = !h;
       $("homeSummary").textContent = h
         ? `${h.truncated ? "搜索已截断 · " : "全部搜索完成 · "}${h.total} 条候选，最低分 #${h.selected_id}。用时 ${h.elapsed_s.toFixed(1)} s · 实走 ${h.distance_travelled.toFixed(2)} m · 净损血 ${h.hp_lost} HP`
-        : "请摆放双方机器人后点击计算路线。评分参数：config/return_home_scoring.yaml";
+        : live
+          ? "哨兵已阵亡，暂无可用路线。评分参数：config/return_home_scoring.yaml"
+          : "请点击“开启实时计算”；开启后摆位修改与 20 Hz 运行中均自动重算。参数：config/return_home_scoring.yaml";
       if (!h) {
         $("homeTable").innerHTML = "";
         $("homeDetails").innerHTML = "";
@@ -1995,6 +2014,17 @@
       const signature = `${h.episode}/${h.revision}/${h.planned_tick}/${h.selected_id}/${h.preview_id}/${h.total}/${h.candidates[0].score}`;
       if ($("homeTable").dataset.signature === signature) return;
       $("homeTable").dataset.signature = signature;
+      const table = $("homeTable"),
+        details = $("homeDetails");
+      const tableScroll = table.scrollTop,
+        detailsScroll = details.scrollTop;
+      const weightsOpen = $("homeWeightsDetails")?.open;
+      const semanticOpen = $("semanticDetails")?.open;
+      const closedHazards = new Set(
+        [...details.querySelectorAll(".semanticRegion")]
+          .filter((el) => !el.open)
+          .map((el) => el.dataset.hazard),
+      );
       const c = h.candidates.find((c) => c.id === h.preview_id),
         p = h.parameters;
       const row = (name, value) =>
@@ -2011,35 +2041,41 @@
           `${c.distance.toFixed(2)} m × ${p.scoring.distance_weight} = ${c.distance_cost.toFixed(2)}`,
         ) +
         row(
-          "累计净风险",
+          "累计风险",
           `${c.exposure.toFixed(3)} × ${p.scoring.enemy_exposure_weight} = ${c.risk_cost.toFixed(2)}`,
         ) +
         row(
           "峰值风险",
           `${c.peak.toFixed(3)} × ${p.scoring.peak_risk_weight} = ${c.peak_cost.toFixed(2)}`,
         ) +
-        row("洞口风险代价", (c.semantic_cost || 0).toFixed(2)) +
-        `<div class="formula">${c.distance_cost.toFixed(2)} + ${c.risk_cost.toFixed(2)} + ${c.peak_cost.toFixed(2)} + ${(c.semantic_cost || 0).toFixed(2)} = ${c.score.toFixed(2)}</div>` +
+        `<div class="formula">${c.distance_cost.toFixed(2)} + ${c.risk_cost.toFixed(2)} + ${c.peak_cost.toFixed(2)} = ${c.score.toFixed(2)}</div>` +
         semanticDetails(c, h) +
-        row("原始敌方暴露积分", c.enemy_exposure.toFixed(3)) +
-        row("队友支援积分", c.support.toFixed(3)) +
-        row("队友抵扣比例", p.scoring.teammate_discount) +
-        `<p>敌人：${c.enemies.join("、") || "无"}<br>${roles(c.enemies)}<br>队友：${c.allies.join("、") || "无"}<br>${roles(c.allies)}</p>` +
-        `<details><summary>权重与 ${c.nodes.length - 1} 个途经节点</summary><p>敌方权重 ${Object.entries(
+        `<p>敌人：${c.enemies.join("、") || "无"}<br>${roles(c.enemies)}</p>` +
+        `<details id="homeWeightsDetails"><summary>权重与 ${c.nodes.length - 1} 个途经节点</summary><p>敌方权重 ${Object.entries(
           p.enemy_weights,
         )
           .map(([n, w]) => n + "号 " + w)
-          .join(" · ")}<br>队友权重 ${Object.entries(p.teammate_weights)
-          .map(([n, w]) => n + "号 " + w)
           .join(
             " · ",
-          )}<br>影响半径 ${p.sampling.influence_radius_m} m；采样 ${p.sampling.interval_m} m；${p.sampling.require_line_of_sight ? "检查遮挡" : "忽略遮挡"}<br>${c.nodes.map((n) => (n === "@start" ? "当前位置" : Object.keys(h.topology.points).indexOf(n) + 1 + ". " + h.topology.labels[n])).join(" → ")}</p></details>`;
+          )}<br>距离衰减 ${
+          p.sampling.distance_falloff === "piecewise_linear"
+            ? `两段线性（0→${p.sampling.breakpoint_m} m：1.0→${p.sampling.breakpoint_factor}，${p.sampling.breakpoint_m}→${p.sampling.influence_radius_m} m 降至 0）`
+            : `线性（${p.sampling.influence_radius_m} m 降至 0）`
+        }<br>采样 ${p.sampling.interval_m} m；按距离计分<br>${c.nodes.map((n) => (n === "@start" ? "当前位置" : Object.keys(h.topology.points).indexOf(n) + 1 + ". " + h.topology.labels[n])).join(" → ")}</p></details>`;
       $("homeTable").innerHTML = h.candidates
         .map(
           (c) =>
-            `<button data-route="${c.id}" class="${c.id === h.selected_id ? "selected" : ""} ${c.id === h.preview_id ? "preview" : ""}"><b>${c.rank}. 路径 #${c.id}</b><span>${c.score.toFixed(2)} 分</span><small>${c.distance.toFixed(1)} m · 洞口 ${(c.semantic_cost || 0).toFixed(1)} 分 · 敌 ${c.enemies.length} / 友 ${c.allies.length}${c.id === h.selected_id ? " · 最低分" : ""}</small></button>`,
+            `<button data-route="${c.id}" class="${c.id === h.selected_id ? "selected" : ""} ${c.id === h.preview_id ? "preview" : ""}"><b>${c.rank}. 路径 #${c.id}</b><span>${c.score.toFixed(2)} 分</span><small>${c.distance.toFixed(1)} m · ${c.semantic_regions?.length ? "经 " + c.semantic_regions.length + " 洞" : "不经洞"} · 敌 ${c.enemies.length}${c.id === h.selected_id ? " · 最低分" : ""}</small></button>`,
         )
         .join("");
+      if (weightsOpen && $("homeWeightsDetails"))
+        $("homeWeightsDetails").open = true;
+      if (semanticOpen === false && $("semanticDetails"))
+        $("semanticDetails").open = false;
+      for (const el of details.querySelectorAll(".semanticRegion"))
+        if (closedHazards.has(el.dataset.hazard)) el.open = false;
+      table.scrollTop = tableScroll;
+      details.scrollTop = detailsScroll;
     }
     function semanticDetails(c, h) {
       if (!h.semantic_hazards?.enabled)
@@ -2048,7 +2084,7 @@
         return '<p class="dim">这条路径未经过洞口危险区</p>';
       const config = h.parameters.semantic_hazards;
       return (
-        '<details id="semanticDetails" open><summary>洞口加分详情</summary>' +
+        '<details id="semanticDetails" open><summary>经过洞口敌人放大详情</summary>' +
         c.semantic_regions
           .map((r) => {
             const region = h.semantic_hazards.map.regions.find(
@@ -2061,10 +2097,11 @@
                 .sort((a, b) => b.contribution - a.contribution)
                 .map(
                   (e) =>
-                    `${e.robot_id}：距区域 ${e.distance_m.toFixed(2)} m，权重 ${e.weight}，${{ visible: "可见", occluded: "遮挡", unchecked: "未检查遮挡", out_of_range: "范围外" }[e.visibility]}，贡献 ${e.contribution.toFixed(3)}`,
+                    `${e.robot_id}：距洞 ${e.distance_m.toFixed(2)} m，距洞影响 ${e.distance_factor.toFixed(3)}，洞内倍率 ${e.multiplier.toFixed(2)}×（权重 ${e.weight} → ${e.effective_weight.toFixed(2)}）`,
                 )
-                .join("<br>") || "影响范围内无存活敌人";
-            return `<details class="semanticRegion" data-hazard="${r.name}" open><summary>${region.label} · +${r.cost.toFixed(2)} 分</summary><p>${r.entries} 次进入 / ${r.visits} 次经过${r.start_inside ? "（起点在区内，首次免进入分）" : ""}<br>进入：${r.entries} × ${weights.entry_cost} = ${r.entry_cost.toFixed(2)}<br>暴露：${r.length_m.toFixed(2)} m × ${weights.exposure_cost_per_m} = ${r.exposure_cost.toFixed(2)}<br>敌方：${r.threat.toFixed(3)} × ${weights.enemy_threat_weight} × ${r.visits} = ${r.enemy_cost.toFixed(2)}<br>${enemies}</p></details>`;
+                .join("<br>") ||
+              `${config.influence_radius_m} m 内无存活敌人（1.00×，0 额外加分）`;
+            return `<details class="semanticRegion" data-hazard="${r.name}" open><summary>${region.label} · 洞内 ${r.length_m.toFixed(2)} m（上限 ${weights.enemy_multiplier}×）</summary><p>${r.entries} 次进入 / ${r.visits} 次经过${r.start_inside ? "（起点在区内）" : ""}<br>${enemies}</p></details>`;
           })
           .join("") +
         "</details>"
@@ -2156,7 +2193,7 @@
       const selected = h.candidates.find((c) => c.id === h.selected_id);
       const preview = h.candidates.find((c) => c.id === h.preview_id);
       line(selected.points, "#13a56b", 9);
-      if (preview.id !== selected.id) line(preview.points, "#2688f5", 7, true);
+      if (preview.id !== selected.id) line(preview.points, "#db3e42", 7, true);
       line(h.trace, "#e58122", 5);
       const end = selected.points.at(-1);
       circle(px(end[0]), py(end[1]), 18, "#13a56b", "white", 3);
@@ -2297,9 +2334,14 @@
     }
 
     function wire() {
-      $("homePlan").onclick = async () => {
-        $("homePlan").disabled = true;
-        await send("home_plan");
+      $("homeEnable").onclick = async () => {
+        $("homeEnable").disabled = true;
+        await send("home_enable");
+        await poll();
+      };
+      $("homeDisable").onclick = async () => {
+        $("homeDisable").disabled = true;
+        await send("home_disable");
         await poll();
       };
       $("homeRun").onclick = () => send("play");
