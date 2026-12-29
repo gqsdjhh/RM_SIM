@@ -6,13 +6,24 @@ import random
 from collections import deque
 
 from .decision import STRATEGIES, DecisionModule
-from .field import GRID, cell, clear, free, inside, read
+from .field import GRID as GRID  # noqa: PLC0414 - retained public geometry export
+from .field import cell as cell  # noqa: PLC0414 - retained public geometry export
+from .field import clear, free, inside, read
+from .return_home import ReturnHomeTest
+from .sentry_intent import INTENTS, SentryIntents
 
 SCENES = read("scenarios.json")
 SIDES = ("R", "B")
 LABEL = {"R": "红", "B": "蓝"}
 NAME = {"base": "基地", "outpost": "前哨"}
-MODES = {"ai": "自动", "static": "静止", "manual": "手动", "ros": "ROS 2"}
+MODES = {
+    "ai": "自动",
+    "static": "静止",
+    "manual": "手动",
+    "ros": "ROS 2",
+    "intent": "哨兵意图",
+    "return_home": "回家测试",
+}
 
 
 def other(team):
@@ -30,7 +41,16 @@ def num(x, lo=-1e6, hi=1e6, integer=False):
 
 
 class Match:
-    def __init__(self, scenario="start", seed=2027, cfg=None, ros_robots=(), strategies=None):
+    def __init__(
+        self,
+        scenario="start",
+        seed=2027,
+        cfg=None,
+        ros_robots=(),
+        strategies=None,
+        return_home_config=None,
+    ):
+        self.return_home_config = return_home_config
         self.cfg = copy.deepcopy(cfg) if cfg is not None else read("config.json")
         c = self.cfg
         ms = num(c["step_ms"], 10, 100, True)
@@ -42,7 +62,13 @@ class Match:
         num(c["half_angle_deg"], 0, 180)
         num(c["fire_hz"], 0.01, self.hz)
         num(c["duration_s"], 1, 3600, True)
-        for k in ("range_m", "max_speed_mps", "max_yaw_rate_dps", "capture_s", "command_ttl_ms"):
+        for k in (
+            "range_m",
+            "max_speed_mps",
+            "max_yaw_rate_dps",
+            "capture_s",
+            "command_ttl_ms",
+        ):
             num(c[k], 0.01, 10000)
         num(c["damage"], 0, 65535, True)
         num(c["supply_per_min"], 0, 10000, True)
@@ -63,6 +89,10 @@ class Match:
             for team, strategy in strategies.items():
                 self.validate_strategy(team, strategy)
             self.strategies.update(strategies)
+        if list(self.strategies.values()).count("intent") > 1:
+            raise ValueError("只允许单方使用 intent 策略")
+        if list(self.strategies.values()).count("return_home") > 1:
+            raise ValueError("只允许单方使用回家测试")
         self.seq = self.episode = 0
         self.sites = {}
         for team in SIDES:
@@ -71,8 +101,11 @@ class Match:
                 if team == "B":
                     z.update(x=28 - p["x"], y=15 - p["y"])
                     if "polygon" in p:
-                        z["polygon"] = [[round(28-x, 4), round(15-y, 4)] for x, y in p["polygon"]]
+                        z["polygon"] = [
+                            [round(28 - x, 4), round(15 - y, 4)] for x, y in p["polygon"]
+                        ]
                 self.sites[team + "_" + kind] = z
+        SentryIntents().add_sites(self)
         self.events = deque(maxlen=512)
         self.reset(scenario, seed)
 
@@ -97,13 +130,31 @@ class Match:
         self.validate_strategy(team, strategy)
         if self.running or self.result:
             raise ValueError("请在开局前或暂停时切换策略")
-        if self.strategies[team] == strategy:
+        if strategy == "intent" and self.strategies[other(team)] == "intent":
+            raise ValueError("只允许单方使用 intent，请先切换另一方策略")
+        if strategy == "return_home" and self.home_team not in (None, team):
+            raise ValueError("只允许单方使用回家测试")
+        if self.home_team and team != self.home_team:
+            raise ValueError("请先退出另一方回家测试")
+        previous = self.strategies[team]
+        if previous == strategy:
             return
+        if previous == "return_home":
+            self.home.deactivate(self)
         self.strategies[team] = strategy
         for key, robot in self.robots.items():
-            if key[0] == team and robot["mode"] == "ai":
+            if key[0] != team:
+                continue
+            if strategy == "intent":
+                robot["mode"] = "intent" if key[1] == "7" else "ai"
+            elif previous == "intent":
+                robot["mode"] = "ai"
+            if robot["mode"] in ("ai", "intent"):
                 self.stop(key)
                 self.ai.forget(key)
+                self.intents.forget(key)
+        if strategy == "return_home":
+            self.home.activate(self, team)
         self.log("decision", f"{LABEL[team]}方策略 · {STRATEGIES[strategy]}")
         self.ai.plan(self)
 
@@ -119,7 +170,15 @@ class Match:
         self.running, self.result, self.speed = False, "", 1
         self.tick = 0
         self.ai = DecisionModule()
-        self.robots, self.positions, self.rng, self.commands, self.goals = {}, {}, {}, {}, {}
+        self.intents = SentryIntents()
+        self.home = ReturnHomeTest(self.return_home_config)
+        self.robots, self.positions, self.rng, self.commands, self.goals = (
+            {},
+            {},
+            {},
+            {},
+            {},
+        )
         self.score = dict.fromkeys(SIDES, 0)
         self.credit = {(team, kind): 0 for team in SIDES for kind in NAME}
         self.damage = dict.fromkeys(SIDES, 0)
@@ -155,7 +214,9 @@ class Match:
                     "hp": role["hp"],
                     "allowance": role["allowance"],
                     "alive": True,
-                    "mode": "ros" if key in self.ros_robots else "ai",
+                    "mode": ("intent" if n == "7" else "ai")
+                    if self.strategies[team] == "intent"
+                    else ("ros" if key in self.ros_robots else "ai"),
                     "target_id": "",
                     "shots": 0,
                     "hits": 0,
@@ -165,10 +226,25 @@ class Match:
                     "auto": role["armed"],
                 }
                 self.rng[key] = random.Random(f"{self.seed}/{key}")
+        if self.home_team:
+            self.home.activate(self, self.home_team)
         self.log("system", spec["title"] + f" · 种子 {self.seed}")
-        self.log("decision", " · ".join(f"{LABEL[t]}方 {STRATEGIES[self.strategies[t]]}" for t in SIDES))
+        self.log(
+            "decision",
+            " · ".join(f"{LABEL[t]}方 {STRATEGIES[self.strategies[t]]}" for t in SIDES),
+        )
         self.log("system", "ROS 2 接管 · " + ("、".join(sorted(self.ros_robots)) or "无"))
         self.refresh()
+
+    @property
+    def home_team(self):
+        return next((t for t in SIDES if self.strategies[t] == "return_home"), None)
+
+    def plan_home(self):
+        if not self.home_team or self.running or self.result:
+            raise ValueError("请在回家测试暂停时计算路线")
+        data = self.home.plan(self, self.home_team)
+        self.log("decision", f"回家测试 · 已评估 {data['total']} 条候选路线")
 
     @property
     def remaining(self):
@@ -184,6 +260,8 @@ class Match:
                 "speed": self.speed,
                 "scenario": self.scenario,
                 "strategies": self.strategies,
+                "return_home": self.home.snapshot(),
+                "sentry_intents": self.intents.selected,
                 "decisions": {
                     key: {field: d[field] for field in ("action", "reason", "goal", "zone")}
                     for key, d in self.ai.decisions.items()
@@ -200,15 +278,41 @@ class Match:
             }
         )
 
+    def set_sentry_intent(self, key, intent):
+        if self.home_team:
+            raise ValueError("请先退出回家测试再设置哨兵意图")
+        if self.result:
+            raise ValueError("本局已结束，请先重置")
+        if key not in self.intents.selected or intent not in INTENTS:
+            raise ValueError("仅支持 R7、B7 和六种哨兵意图")
+        if self.strategies[key[0]] != "intent":
+            raise ValueError("请先将该方队伍策略切换为 intent")
+        self.intents.select(key, intent)
+        self.stop(key)
+        self.ai.forget(key)
+        self.robots[key]["mode"] = "intent"
+        self.log("decision", key + " 哨兵意图 · " + INTENTS[intent])
+        self.refresh()
+
     def stop(self, key):
         self.commands.pop(key, None)
         self.robots[key].update(vx=0.0, vy=0.0, blocked=False)
 
     def edit(self, key, fields):
         r = self.robots[key]
+        if self.home_team and self.running:
+            raise ValueError("回家测试中请先暂停再编辑")
         if self.result:
             raise ValueError("本局已结束，请先重置")
-        if not fields or set(fields) - {"x", "y", "hp", "allowance", "yaw", "mode", "auto"}:
+        if not fields or set(fields) - {
+            "x",
+            "y",
+            "hp",
+            "allowance",
+            "yaw",
+            "mode",
+            "auto",
+        }:
             raise ValueError("编辑字段不正确")
         x, y = num(fields.get("x", r["x"])), num(fields.get("y", r["y"]))
         if not free(x, y):
@@ -220,8 +324,26 @@ class Match:
         auto = fields.get("auto", r["auto"])
         if mode not in MODES or not isinstance(auto, bool):
             raise ValueError("控制方式或自动发射设置错误")
+        expected = "return_home" if key == (self.home_team or "") + "7" else "static"
+        if self.home_team and mode != expected:
+            raise ValueError("回家测试只控制选定一方哨兵，其余车辆保持静止")
+        if mode == "return_home" and not self.home_team:
+            raise ValueError("请先选择回家测试策略")
+        if (
+            not self.home_team
+            and self.strategies[key[0]] == "intent"
+            and mode != ("intent" if key[1] == "7" else "ai")
+        ):
+            raise ValueError("intent 比赛中哨兵使用意图，其余车辆使用均衡推进")
+        if mode == "intent" and self.strategies[key[0]] != "intent":
+            raise ValueError("请先选择 intent 队伍策略")
+        if mode == "intent" and key[1] != "7":
+            raise ValueError("哨兵意图模式只允许 7 号")
+        if self.home_team:
+            self.home.invalidate()
         self.stop(key)
         self.ai.forget(key)
+        self.intents.forget(key)
         r.update(
             x=x,
             y=y,
@@ -237,7 +359,12 @@ class Match:
 
     def command(self, key, vx, vy, yaw, source="ros"):
         r = self.robots[key]
-        if source not in ("manual", "ros", "ai") or source != r["mode"] or not r["alive"] or self.result:
+        if (
+            source not in ("manual", "ros", "ai", "intent", "return_home")
+            or source != r["mode"]
+            or not r["alive"]
+            or self.result
+        ):
             return False
         vx, vy, yaw = num(vx), num(vy), num(yaw)
         scale = max(1.0, math.hypot(vx, vy) / self.cfg["max_speed_mps"])
@@ -257,13 +384,26 @@ class Match:
         elif self.result:
             raise ValueError("本局已结束，请先重置")
         elif action in ("play", "pause"):
+            if action == "play" and self.home_team:
+                self.home.start(self, self.home_team)
             self.running = action == "play"
+            if (
+                self.home_team
+                and self.home.data
+                and self.home.data["status"] in ("arrived", "dead", "finished")
+            ):
+                self.running = False
             if not self.running:
                 for key in self.robots:
                     self.stop(key)
             self.log("system", "比赛开始 / 继续" if self.running else "已暂停")
         elif action == "step" and not self.running:
+            if self.home_team:
+                self.home.start(self, self.home_team)
+                if self.home.data["status"] == "arrived":
+                    return
             self.step()
+            self.running = False
         else:
             raise ValueError("操作无效，单步前请暂停")
 
@@ -359,7 +499,10 @@ class Match:
                 s["controller"] = s["owner"]
             if s["controller"] != before:
                 what = "恢复完全控制" if s["controller"] == s["owner"] else "取得临时控制"
-                self.log("zone", LABEL[s["controller"]] + "方" + what + " · " + self.describe(key))
+                self.log(
+                    "zone",
+                    LABEL[s["controller"]] + "方" + what + " · " + self.describe(key),
+                )
         self.update_shields()
 
     def describe(self, key):
@@ -413,7 +556,10 @@ class Match:
                 # Destruction without a prior capture is represented as an
                 # instantaneous temporary capture followed by transfer.
                 unit.update(owner=attacker, controller=attacker, hp=500, count=0, progress=0.0)
-                self.log("zone", self.describe(k) + " 由" + LABEL[attacker] + "方重建 · 500 HP")
+                self.log(
+                    "zone",
+                    self.describe(k) + " 由" + LABEL[attacker] + "方重建 · 500 HP",
+                )
             else:
                 self.log("down", self.describe(k) + " 被击毁")
         self.update_shields()
@@ -474,6 +620,7 @@ class Match:
             return
         self.score_tick()
         self.ai.drive(self)
+        self.home.drive(self)
         for key, r in self.robots.items():
             self.move(key, r)
         self.tick += 1
@@ -482,4 +629,5 @@ class Match:
         self.supply()
         self.resolve_fire()
         self.finish()
+        self.home.record(self)
         self.refresh()

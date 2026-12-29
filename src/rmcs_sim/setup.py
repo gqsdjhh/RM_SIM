@@ -7,6 +7,7 @@ setup(
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/rmcs_sim"]),
         ("share/rmcs_sim", ["package.xml"]),
+        ("share/rmcs_sim/config", ["../../config/return_home_scoring.yaml"]),
         ("share/rmcs_sim/launch", ["launch/arena.launch.py"]),
     ],
     package_data={"rmcs_sim": ["*.json", "*.html", "*.png"]},

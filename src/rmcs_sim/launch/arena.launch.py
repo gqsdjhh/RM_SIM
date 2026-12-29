@@ -14,6 +14,7 @@ def generate_launch_description():
         "web": "true",
         "autoplay": "false",
         "config_path": "",
+        "return_home_config": "",
         "ros_robots": "",
         "red_strategy": "balanced",
         "blue_strategy": "guard",

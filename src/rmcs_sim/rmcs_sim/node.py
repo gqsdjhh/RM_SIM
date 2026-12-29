@@ -7,22 +7,24 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
+
 from rmcs_sim_interfaces.msg import (
-    GoalPoint,
-    MatchInfo,
-    TeamInfo,
-    RobotInfo,
     ControlInput,
+    GoalPoint,
     MatchCommand,
+    MatchInfo,
     MatchState,
     PositionState,
     RobotCommand,
+    RobotInfo,
     RobotState,
     SimEvent,
+    TeamInfo,
 )
 
 from .console import Console
 from .engine import Match, num
+from .sentry_intent import INTENTS
 
 
 def copy_msg(cls, values):
@@ -46,6 +48,7 @@ class Arena(Node):
             param("seed", 2027),
             json.loads(Path(cfg).read_text()) if cfg else None,
             [k.strip() for k in param("ros_robots", "").split(",") if k.strip()],
+            return_home_config=param("return_home_config", "") or None,
             strategies={
                 "R": param("red_strategy", "balanced"),
                 "B": param("blue_strategy", "guard"),
@@ -63,7 +66,8 @@ class Arena(Node):
         self.create_subscription(GoalPoint, "goal", self.goal, 10)
         self.create_subscription(MatchCommand, "match_cmd", self.match, 10)
         self.timer = self.create_timer(self.sim.dt, self.on_tick)
-        self.sim.running = param("autoplay", False)
+        if param("autoplay", False):
+            self.sim.control("play")
         port = param("port", 8765)
         if param("web", True):
             self.http = self.console.serve(port)
@@ -89,14 +93,55 @@ class Arena(Node):
 
     def apply_control(self, msg):
         # Validate the complete batch before updating any robot command.
+        strategies = dict(self.sim.strategies)
+        for team, group in (("R", msg.red), ("B", msg.blue)):
+            if group.strategy:
+                self.sim.validate_strategy(team, group.strategy)
+                if self.sim.running or self.sim.result:
+                    raise ValueError("请在开局或暂停时切换策略")
+                strategies[team] = group.strategy
+        if list(strategies.values()).count("intent") > 1:
+            raise ValueError("只允许单方使用 intent")
+        if list(strategies.values()).count("return_home") > 1:
+            raise ValueError("只允许单方使用回家测试")
+        home_team = next((t for t in ("R", "B") if strategies[t] == "return_home"), None)
+        if self.sim.home_team == home_team and home_team:
+            other = "B" if home_team == "R" else "R"
+            if strategies[other] != self.sim.strategies[other]:
+                raise ValueError("请先退出回家测试再更改另一方策略")
+        selections = []
         commands = []
         for team, group in (("R", msg.red), ("B", msg.blue)):
+            if group.sentry_intent:
+                if home_team:
+                    raise ValueError("回家测试不接受哨兵意图输入")
+                if strategies[team] != "intent":
+                    raise ValueError("只能给选定一方的哨兵下发意图")
+                if group.sentry_intent not in INTENTS or self.sim.result:
+                    raise ValueError("哨兵意图无效或比赛已结束")
+                if any(robot.id == 7 for robot in group.robots):
+                    raise ValueError("同一批次不能同时给哨兵下发意图和速度")
+                selections.append((team + "7", group.sentry_intent))
             seen = set()
             for robot in group.robots:
                 if robot.id not in (1, 3, 4, 7) or robot.id in seen:
                     raise ValueError("控制组车号必须为 1、3、4、7，且同队内不能重复")
                 seen.add(robot.id)
-                commands.append((team + str(robot.id), num(robot.vx), num(robot.vy), num(robot.yaw)))
+                commands.append(
+                    (team + str(robot.id), num(robot.vx), num(robot.vy), num(robot.yaw))
+                )
+        # Leave special modes before entering their replacements in this atomic batch.
+        for team in sorted(("R", "B"), key=lambda t: t != self.sim.home_team):
+            if (
+                self.sim.strategies[team] in ("intent", "return_home")
+                and strategies[team] != self.sim.strategies[team]
+            ):
+                self.sim.set_strategy(team, "balanced")
+        for team in sorted(("R", "B"), key=lambda t: strategies[t] == "return_home"):
+            if self.sim.strategies[team] != strategies[team]:
+                self.sim.set_strategy(team, strategies[team])
+        for key, intent in selections:
+            self.sim.set_sentry_intent(key, intent)
         for command in commands:
             self.console.drive(*command, "ros")
 
@@ -113,15 +158,22 @@ class Arena(Node):
             info = MatchInfo(episode=s.episode, remaining_s=s.remaining)
             for team, name in (("R", "red"), ("B", "blue")):
                 group = TeamInfo(
+                    strategy=s.strategies[team],
+                    sentry_intent=s.intents.selected[team + "7"]
+                    if s.robots[team + "7"]["mode"] == "intent"
+                    else "",
                     control=s.score[team],
                     base_hp=s.positions[team + "_base"]["hp"],
                     outpost_hp=s.positions[team + "_outpost"]["hp"],
                 )
                 group.robots = [
-                    RobotInfo(id=number, x=float(s.robots[team + str(number)]["x"]),
-                              y=float(s.robots[team + str(number)]["y"]),
-                              hp=s.robots[team + str(number)]["hp"],
-                              allowance=s.robots[team + str(number)]["allowance"])
+                    RobotInfo(
+                        id=number,
+                        x=float(s.robots[team + str(number)]["x"]),
+                        y=float(s.robots[team + str(number)]["y"]),
+                        hp=s.robots[team + str(number)]["hp"],
+                        allowance=s.robots[team + str(number)]["allowance"],
+                    )
                     for number in (1, 3, 4, 7)
                 ]
                 setattr(info, name, group)

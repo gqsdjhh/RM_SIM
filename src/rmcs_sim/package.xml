@@ -6,6 +6,8 @@
   <maintainer email="maintainer@example.com">RMCS Sim</maintainer>
   <license>Unspecified</license>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>rmcs_sim_interfaces</exec_depend>
   <exec_depend>ros2launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

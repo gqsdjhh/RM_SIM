@@ -5,7 +5,7 @@ import math
 from .field import inside
 from .navigation import route, spread_goal
 
-STRATEGIES = {"balanced": "均衡推进", "rush": "集中进攻", "guard": "稳守反击"}
+STRATEGIES = {"balanced": "均衡推进", "rush": "集中进攻", "guard": "稳守反击", "intent": "intent", "return_home": "回家测试"}
 # Retreat early on defense. A higher return threshold prevents oscillation.
 RETREAT_HP = {"balanced": 0.35, "rush": 0.20, "guard": 0.45}
 
@@ -16,6 +16,8 @@ def mission(sim, key, previous):
     enemy = "B" if team == "R" else "R"
     r = sim.robots[key]
     strategy = sim.strategies[team]
+    if strategy == "intent":
+        strategy = "balanced"
     supply = team + "_supply"
     hp = r["hp"] / r["max_hp"]
     if hp <= RETREAT_HP[strategy] or (previous == supply and hp < 0.9):
@@ -126,11 +128,12 @@ class DecisionModule:
     def plan(self, sim):
         """Plan from one complete frame, including before play and after edits."""
         for key, r in sim.robots.items():
-            if not r["alive"] or r["mode"] != "ai":
+            if not r["alive"] or r["mode"] not in ("ai", "intent"):
                 self.forget(key)
                 continue
             old = self.decisions.get(key, {})
-            zone, action, reason = mission(sim, key, old.get("zone"))
+            zone, action, reason = (sim.intents.mission(sim, key) if r["mode"] == "intent"
+                                    else mission(sim, key, old.get("zone")))
             position = (r["x"], r["y"])
             if zone != old.get("zone") or r["blocked"]:
                 path = route(*position, sim.sites[zone])
@@ -144,7 +147,7 @@ class DecisionModule:
             while path and math.dist(position, path[0]) < 1e-7:
                 path.pop(0)
             flanking = False
-            if key[1] == "7":
+            if key[1] == "7" and r["mode"] == "ai":
                 approach = self.flank(sim, key, zone, path)
                 if approach or (path and old.get("flanking") and zone == old["zone"]):
                     path = approach or path
@@ -172,4 +175,7 @@ class DecisionModule:
                 dx, dy = path[0][0] - r["x"], path[0][1] - r["y"]
             # Stop exactly on corners, even if the next waypoint is closer
             # than one step. Match.command limits speed and Match.move limits yaw.
-            sim.command(key, dx / sim.dt, dy / sim.dt, aim(sim, key, r, dx, dy), "ai")
+            yaw = aim(sim, key, r, dx, dy)
+            if r["mode"] == "intent":
+                yaw = sim.intents.aim(sim, key, yaw)
+            sim.command(key, dx / sim.dt, dy / sim.dt, yaw, r["mode"])
