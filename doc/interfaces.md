@@ -312,7 +312,7 @@ ros2 topic echo /rm_sim/state --once --no-daemon
 | state.robots | 按 robot_id 索引的完整内部机器人状态 |
 | state.positions | 按 site_id 索引的阵地状态 |
 | state.control / state.damage | R、B 两队控制度和有效伤害 |
-| state.return_home | 回家测试结果，含洞口区域威胁、候选 semantic_cost 和 semantic_regions；未规划为 null |
+| state.return_home / return_home_enabled | 回家测试结果（含洞口区域威胁与候选 semantic_regions；未规划为 null）与实时计算开关状态 |
 | state.strategies | 双方策略标识 |
 | state.decisions | 按车号索引的 AI action、reason、goal、zone |
 | state.goals | 外部目标点标记 |
@@ -328,7 +328,7 @@ ros2 topic echo /rm_sim/state --once --no-daemon
 
 | op | 其他字段 | 用途 |
 |---|---|---|
-| home_plan | 无 | 暂停时重新计算回家路线 |
+| home_enable / home_disable | 无 | 开启或关闭回家实时计算（关闭会清空显示并停止哨兵） |
 | home_preview | id: 候选整数编号 | 预览一条回家候选，不改变执行路线 |
 | edit | id、fields | 编辑一台机器人 |
 | drive | id、vx、vy、yaw | manual 模式的手动运动输入 |
@@ -398,7 +398,7 @@ ros2 launch rmcs_sim arena.launch.py ros_robots:=R7,B7 seed:=42
 5. 开始比赛，通过后续帧的实际位置和速度判断执行结果。
 6. 发生重置时根据 episode 清理控制程序自己的历史状态。
 
-改血量、改弹量和切换单车控制模式通过网页或 HTTP 接口完成。队伍策略和哨兵意图可通过 /rm_sim/control 分组字段设置；回家测试可通过 /rm_sim/match_cmd 的 home_plan 和 play 等动作控制。模型控制程序尚未接入工程。
+改血量、改弹量和切换单车控制模式通过网页或 HTTP 接口完成。队伍策略和哨兵意图可通过 /rm_sim/control 分组字段设置；回家测试可通过 /rm_sim/match_cmd 的 home_enable、home_disable 和 play 等动作控制。模型控制程序尚未接入工程。
 
 ## 9. 实现位置
 

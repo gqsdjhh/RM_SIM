@@ -31,8 +31,8 @@
 | 被测机器人 | 红方 R7 或蓝方 B7，同一时间只测试一方 |
 | 回家终点 | 己方补给区的已标定节点 R_HOME 或 B_HOME |
 | 其他机器人 | 固定位置与云台，可保留各车自动发射设置 |
-| 输入状态 | 路线几何、敌我位置、存活状态、被测队伍、YAML 参数、通行图、洞口语义图 |
-| 输出 | 总分、四类代价、沿途敌我统计、洞口逐区明细、候选排名 |
+| 输入状态 | 路线几何、敌方位置、存活状态、被测队伍、YAML 参数、通行图、洞口语义图 |
+| 输出 | 总分、三类代价、沿途敌人统计、洞口逐区明细、候选排名 |
 | 优选规则 | 分数越低越优先 |
 | 结果含义 | 在当前候选和当前权重下，兼顾风险与路程的最低代价路线 |
 
@@ -43,36 +43,44 @@ flowchart TD
     A[暂停摆局并读取 YAML] --> B[冻结机器人状态快照]
     B --> C[将哨兵起点接入拓扑路网]
     C --> D[枚举候选简单路径]
-    D --> E[普通路径采样与敌我风险]
-    D --> F[逐格计算洞口穿越与区域威胁]
-    E --> G[距离代价 + 累计风险 + 峰值风险 + 洞口代价]
-    F --> G
+    D --> E[按洞口切分线段并做路径采样]
+    E --> F[普通与洞内放大敌方风险]
+    F --> G[距离代价 + 累计风险 + 峰值风险]
     G --> H[按总分、长度、节点序列排序]
     H --> I[预览候选或执行最低分路线]
 ```
 
 ## 2. 总分公式与变量
 
-对候选路径 P：
+对每条候选路线，评分器把三部分代价相加得到总分（**没有独立于敌人的洞口附加分**，经过洞口时只会放大该洞附近敌人的威胁倍率）：
 
 ```text
-S(P) = wL × L + wI × I + wP × Pmax + H
+总分 (score)
+  = 距离权重 (distance_weight) × 路线长度 (distance)
+  + 累计风险权重 (enemy_exposure_weight) × 累计净风险 (exposure)
+  + 峰值风险权重 (peak_risk_weight) × 峰值净风险 (peak)
 ```
 
-| 符号 | 输出字段 | 含义 | 当前系数 |
-|---|---|---|---:|
-| L | distance | 实际候选折线总长，米 | wL = 1.0 |
-| I | exposure | 沿整条路线累计的净风险积分 | wI = 8.0 |
-| Pmax | peak | 普通路径采样点中的最大净风险 | wP = 2.0 |
-| H | semantic_cost | 所有经过洞口区域的代价之和 | 各区域独立计算 |
-| S | score | 最终总分 | 越低越优先 |
+| 中文名称 | 输出字段 | YAML 权重参数 | 含义 | 当前权重 |
+|---|---|---|---:|---:|
+| 路线长度 | `distance` | `scoring.distance_weight` | 实际候选折线总长（米） | `1.0` |
+| 累计风险 | `exposure` | `scoring.enemy_exposure_weight` | 沿整条路线积分得到的敌方威胁（含洞内放大） | `8.0` |
+| 峰值风险 | `peak` | `scoring.peak_risk_weight` | 沿路径所有采样点中的最大敌方威胁 | `4.0` |
+| 最终总分 | `score` | — | 三项加权代价之和（越低越优先） | — |
 
-因此当前总分为：
+代入当前默认权重，总分计算如下：
 
 ```text
-score = distance_cost + risk_cost + peak_cost + semantic_cost
-      = L + 8 × I + 2 × Pmax + H
+score = distance_cost + risk_cost + peak_cost
+      = 1.0 × distance + 8.0 × exposure + 4.0 × peak
 ```
+
+其中三项拆分代价分别对应：
+- `distance_cost = distance_weight × distance`
+- `risk_cost = enemy_exposure_weight × exposure`
+- `peak_cost = peak_risk_weight × peak`
+
+洞口附近敌人的威胁放大直接作用于路径洞内采样点的敌方权重，从而自然体现在 `exposure` 与 `peak` 中。若经过的洞附近没有敌人（空洞），则额外加分为 `0`。
 
 各项权重都是人为配置的风险偏好。它们用于比较同一场景的候选，不具备“1 分等于多少 HP”的标定关系。
 
@@ -86,7 +94,7 @@ score = distance_cost + risk_cost + peak_cost + semantic_cost
 
 ### 3.2 起点接入
 
-1. 在路网连接上寻找距离哨兵最近、且接入线段无遮挡的投影点。
+1. 在路网连接上寻找距离哨兵最近、且接入线段可直线通行的投影点。
 2. 将当前位置到投影点的接入段计入实际路线。
 3. 投影落在边内部时，分别枚举朝两端出发的候选，并从搜索图中移除原来的整条边，避免沿该边折返。
 4. 投影落在端点时，从该端点接入。
@@ -108,105 +116,101 @@ score = distance_cost + risk_cost + peak_cost + semantic_cost
 
 候选数量随起点和接入位置变化，不固定为某个数。`display.top_routes` 不截断搜索，只影响地图同时绘制的背景候选数量。
 
-## 4. 普通路径敌我风险
+## 4. 普通路径敌方风险
 
 ### 4.1 角色权重和参与条件
 
-| 车号 | 角色 | enemy_weights | teammate_weights |
-|---|---|---:|---:|
-| 1 | 重装 | 0.3 | 0.2 |
-| 3 | 步兵 | 1.5 | 1.5 |
-| 4 | 步兵 | 1.5 | 1.5 |
-| 7 | 哨兵 | 1.0 | 1.0 |
+| 车号 | 角色 | enemy_weights |
+|---|---|---:|
+| 1 | 重装 | 0.3 |
+| 3 | 步兵 | 1.5 |
+| 4 | 步兵 | 1.5 |
+| 7 | 哨兵 | 1.0 |
 
-参与条件：机器人存活、距离在影响半径内，且满足当前视线检查。被测哨兵自身始终排除，不提供队友支援。
+参与条件：敌方机器人存活且距离在影响半径内。己方队友（包含被测哨兵自身）均不参与评分。
 
 权重表达评分偏好，不等于真实火力。当前仿真重装不发射，但 1 号仍有非零风险权重，这是对其区域存在的风险假设。基地和前哨站不作为这里的敌人计算。
 
-### 4.2 距离衰减与遮挡
+### 4.2 距离衰减
 
-对路径采样位置 x 与机器人位置 p，计算车心到采样点的欧氏距离 d：
-
-```text
-f(d, R) = max(0, 1 - d / R)
-R = sampling.influence_radius_m，当前为 5 m
-```
-
-| d | 0 m | 1 m | 2.5 m | 5 m 及以上 |
-|---|---:|---:|---:|---:|
-| 距离影响 f | 1.0 | 0.8 | 0.5 | 0 |
-
-默认 `sampling.require_line_of_sight: true`。射线使用当前仿真通行图：无遮挡时 V=1，被墙挡住时 V=0。此处没有保留 20% 威胁的机制；20% 保留只属于洞口评分。
-
-关闭普通路径视线检查时，范围内机器人的影响直接按距离计算。
-
-### 4.3 敌方威胁、队友支援和局部净风险
+对路径采样点与敌方车心，先计算两者的欧氏距离（米），当前默认采用两段分段线性衰减（`sampling.distance_falloff: piecewise_linear`，亦兼容 `linear`）：
 
 ```text
-E(x) = Σ敌方（角色权重 × f(d, R) × V）
-A(x) = Σ队友（角色权重 × f(d, R) × V）
-r(x) = max(0, E(x) - kA × A(x))
-kA = scoring.teammate_discount，当前为 0.5
+0 <= 距离 <= breakpoint_m (3.0 m):
+  距离衰减系数 = 1 - (1 - breakpoint_factor) × (距离 / breakpoint_m)
+breakpoint_m < 距离 < influence_radius_m (5.0 m):
+  距离衰减系数 = breakpoint_factor × (influence_radius_m - 距离) / (influence_radius_m - breakpoint_m)
+距离 >= influence_radius_m (5.0 m):
+  距离衰减系数 = 0
 ```
 
-例如，同一采样位置附近有以下无遮挡机器人：
+当前 `sampling.influence_radius_m` 为 **5.0 m**，`breakpoint_m` 为 **3.0 m**，`breakpoint_factor` 为 **0.8**：
 
-| 机器人 | 阵营关系 | 权重 | 距离 | 距离影响 | 加权贡献 |
+| 车心到采样点距离 | 0 m | 1.5 m | 3 m | 4 m | 5 m 及以上 |
+|---|---:|---:|---:|---:|---:|
+| 距离衰减系数 | 1.0 | 0.9 | 0.8 | 0.4 | 0 |
+
+范围内的存活敌人统一按距离与角色权重计分，墙体不筛除敌人，也不降低其评分贡献。地图通行检查仍负责保证候选路线可行。
+
+### 4.3 敌方威胁与局部风险
+
+在每个采样点，直接汇总影响范围内存活敌人的加权贡献（不再做队友抵扣）：
+
+```text
+局部风险(采样点) = Σ [ 敌方角色权重(enemy_weights) × 距离衰减系数 ]
+```
+
+例如，同一采样位置附近有以下敌方机器人：
+
+| 机器人 | 阵营关系 | 角色权重 | 距离 | 距离衰减系数 | 加权贡献 |
 |---|---|---:|---:|---:|---:|
-| B3 | 敌方 | 1.5 | 1 m | 0.8 | 1.2 |
-| B7 | 敌方 | 1.0 | 2.5 m | 0.5 | 0.5 |
-| R3 | 队友 | 1.5 | 2 m | 0.6 | 0.9 |
+| B3 | 敌方 | 1.5 | 3 m | 0.8 | 1.2 |
+| B7 | 敌方 | 1.0 | 4 m | 0.4 | 0.4 |
 
 ```text
-E = 1.2 + 0.5 = 1.7
-A = 0.9
-r = max(0, 1.7 - 0.5 × 0.9) = 1.25
+局部风险 = 1.2 + 0.4 = 1.6
 ```
 
-多个敌人和多个队友分别累加。队友最多把当前位置风险抵消至零，不能使路线获得负风险分，也不会减少路线长度或洞口代价。
+多个敌人直接累加；己方队友不提供支援加减分。
 
 ### 4.4 采样与梯形积分
 
-每条长度为 ell 的直线段划分成 n 个等长小段：
+每条直线段按配置的采样间隔划分成若干等长小段：
 
 ```text
-n = max(1, ceil(ell / sampling.interval_m))
-ds = ell / n
+采样分段数   = max(1, ceil(线段长度 / sampling.interval_m))
+实际采样步长 = 线段长度 / 采样分段数
 ```
 
-当前 `sampling.interval_m=0.2`，所以实际相邻采样点间距不超过 0.2 m。起点、每段终点都参与计算。
+当前 `sampling.interval_m = 0.2` m，因此实际相邻采样点间距不超过 0.2 m。整条路径的起点以及每个小段的终点都参与计算：
 
 ```text
-累计净风险 I = Σ [ds × (r前 + r后) / 2]
-峰值风险 Pmax = 所有采样点 r 的最大值
-risk_cost = scoring.enemy_exposure_weight × I
-peak_cost = scoring.peak_risk_weight × Pmax
+累计风险 (exposure) = Σ [ 实际采样步长 × (前点风险 + 后点风险) / 2 ]
+峰值风险 (peak)     = 所有采样点局部风险的最大值
+risk_cost           = scoring.enemy_exposure_weight × exposure
+peak_cost           = scoring.peak_risk_weight × peak
 ```
 
-例如，相邻点间隔 0.2 m，净风险依次为 `[0, 1, 2, 1, 0]`：
+例如，某段长 0.8 m 的路径按 0.2 m 等分，5 个采样点的局部风险依次为 `[0, 1, 2, 1, 0]`：
 
 ```text
-I = 0.2 × [(0+1)/2 + (1+2)/2 + (2+1)/2 + (1+0)/2] = 0.8
-risk_cost = 8 × 0.8 = 6.4
-Pmax = 2
-peak_cost = 2 × 2 = 4
+exposure  = 0.2 × [(0+1)/2 + (1+2)/2 + (2+1)/2 + (1+0)/2] = 0.8
+risk_cost = 8.0 × 0.8 = 6.4
+peak      = 2.0
+peak_cost = 4.0 × 2.0 = 8.0
 ```
 
-如果这条 0.8 m 的路径不经过洞口，则总分为 `0.8 + 6.4 + 4 = 11.2`。
+如果这条 0.8 m 的路径不经过洞口，则总分为 `0.8 + 6.4 + 8.0 = 15.2`。
 
 ### 4.5 明细统计与实际计分的区别
 
 | 字段 | 作用 |
 |---|---|
-| enemies / allies | 在普通采样中进入影响范围并满足视线条件的机器人 ID，整条路线去重 |
-| enemy_exposure | 原始敌方威胁 E 的路径积分，供解释结果 |
-| support | 原始队友支援 A 的路径积分，供解释结果 |
-| exposure | 先在各采样点抵扣队友、截断至零，再积分的净风险 I；实际参与总分 |
-| peak | 净风险 r 的采样峰值；实际参与总分 |
+| `enemies` | 在普通采样中进入影响范围的敌方机器人 ID，整条路线去重 |
+| `exposure` | 敌方威胁沿路径的梯形积分；**实际参与总分** |
+| `peak` | 局部敌方威胁在所有采样点中的峰值；**实际参与总分** |
 
-同一个敌人只在人数统计中出现一次，但沿多个路段持续产生威胁时，会持续贡献积分。人数不是直接的加分项，零权重机器人也可能出现在统计列表中。
-
-不能用 `enemy_exposure - 0.5 × support` 简单替代 exposure：实现是在每个位置先做 `max(0, ...)`，再进行积分。
+同一个敌人只在人数统计中出现一次，但沿多个路段持续产生威胁时，会持续贡献积分。人数不是直接的加分项，零权重敌人也可能出现在统计列表中。
 
 ## 5. 洞口危险代价
 
@@ -216,146 +220,103 @@ peak_cost = 2 × 2 = 4
 
 源语义栅格为 280×150 像素，源文件声明 0.05 m/格；导入时明确按当前仿真的 0.1 m/格进行像素对齐，覆盖 28×15 m。运行时使用打包的 [semantic_hazards.json](../src/rmcs_sim/rmcs_sim/semantic_hazards.json)，不依赖 RMCS 工程目录。
 
-区域形状由实际栅格组成，不用外包矩形代替。仅保留与当前 `field.json` 可通行格相交的部分，通行和遮挡仍以当前地图为准。几何距离使用这些 0.1 m 方格的边界，位于区域内部时距离为零。
+区域形状由实际栅格组成，不用外包矩形代替。仅保留与当前 `field.json` 可通行格相交的部分，路线通行仍以当前地图为准。几何距离使用这些 0.1 m 方格的边界，位于区域内部时距离为零。
 
 区域名中的红蓝只表示地图位置。红方通过红洞、蓝方通过蓝洞都按同样规则计费。当前四区的代价参数相同，但可以分别修改。
 
-### 5.2 敌人到区域的距离
+### 5.2 敌人到区域的距离与倍率条件
 
-普通风险看“敌人离当前路径采样点多近”，洞口风险看“敌人离整个洞区域多近”。
-
-```text
-dnear = 敌人到区域可通行部分的最近欧氏距离
-q = max(0, 1 - dnear / Rh)
-Rh = semantic_hazards.influence_radius_m，当前为 3 m
-```
-
-这是几何距离，不是敌人绕过墙体到洞口的导航距离。距离大于或等于 Rh 时贡献为零；区域内 dnear=0，距离影响为 1。
-
-只考虑被测哨兵的存活敌人。洞口角色权重直接复用 `enemy_weights`；队友不降低洞口威胁。
-
-### 5.3 洞口遮挡与有效影响
-
-默认启用视线检查。实现检查区域可通行格中的最近内部点和格中心，使用无遮挡检查点中的最近距离计算可见影响：
+洞口本身不再收取独立固定代价，也不产生任何“空洞惩罚”；洞口机制只在**采样点位于某洞口内部**且**敌人位于该洞 `3 m` 影响半径内**时，放大该敌人的威胁权重：
 
 ```text
-dvisible = 被检查点中最近的可见位置距离
-v = max(0, 1 - dvisible / Rh)
-没有可见检查点时，v = 0
-
-u = max(ko × q, v)
-ko = semantic_hazards.occluded_multiplier，当前为 0.2
+到洞最近距离 (distance_m)      = 敌人车心到该洞口可通行部分边界的最近欧氏距离
+距离衰减因子 (distance_factor) = max(0, 1 - distance_m / semantic_hazards.influence_radius_m)
 ```
 
-| 情况 | 处理 |
-|---|---|
-| 关闭洞口视线检查 | u=q |
-| 最近部分可见 | 通常接近按最近距离计算的满额影响 |
-| 近处遮挡、远处可见 | 可见影响按较远的实际检查点距离计算，同时保留 ko×q 的下限 |
-| 完全遮挡 | u=0.2×q |
-| 超出洞口影响半径 | u=0 |
+当前洞口影响半径 `semantic_hazards.influence_radius_m` 为 **3 m**。
 
-因此不能把“任何位置可见”理解成自动按最近边界距离满额计分。`visible_distance_m` 是本实现所检查点中的最近可见距离，不是对区域连续边界的解析可见性求解。
+这是几何距离，不是敌人绕过墙体到洞口的导航距离。距离大于或等于 `3 m` 时 `distance_factor = 0`，不触发洞倍数；敌人位于洞口区域内部时 `distance_m = 0`，`distance_factor = 1`。
 
-同一遮挡条件下，敌人越近贡献越大；隔墙贴近的敌人可能比稍远但直接可见的敌人贡献低。
+只考虑被测哨兵的存活敌人。洞口角色基础权重直接复用 `enemy_weights`；洞内放大后的敌方威胁直接计入局部风险，不计任何队友抵扣。
 
-### 5.4 区域威胁与角色权重
+### 5.3 纯距离影响
+
+洞口影响直接使用最近几何距离的衰减值，不做视线判断，不寻找可见点，也没有隔墙折扣或潜在威胁保留比例。
 
 ```text
-某敌人的贡献 = enemy_weights[车号] × u
-区域威胁 Tz = 对该区域有影响的所有存活敌人的贡献之和
+有效影响 (influence) = distance_factor = max(0, 1 - distance_m / semantic_hazards.influence_radius_m)
 ```
 
-下面假设只有一台权重为 1.5 的敌方 3 号，最近位置可见，Rh=3 m：
+因此，敌人距离洞区域越近，洞内倍率越高；距离相同、角色相同的敌人，无论中间是否有墙，其洞内倍率都相同。影响半径外（`>= 3 m`）倍率为 `1.0`。输出的 `influence` 与 `distance_factor` 数值相同。
 
-| 到洞的距离 | q | 区域威胁贡献 | 一次经过的敌方代价 20×T |
+### 5.4 洞内敌人倍率计算
+
+对洞口 `z`，其配置的上限倍率为 `enemy_multiplier`（当前为 `3.0`）。某个存活敌人在该洞内的实际权重倍率为：
+
+```text
+洞内权重倍率 (multiplier) = 1 + (enemy_multiplier - 1) × distance_factor
+洞内有效权重 (effective_weight) = enemy_weights[车号] × multiplier
+```
+
+下面假设只有一台角色权重为 `1.5` 的敌方 3 号，`semantic_hazards.influence_radius_m = 3 m`，`enemy_multiplier = 3.0`：
+
+| 到洞距离 (`distance_m`) | 距离影响 (`distance_factor`) | 洞内倍率 (`multiplier`) | 洞内有效权重 (`effective_weight`) |
 |---|---:|---:|---:|
-| 区内，0 m | 1 | 1.5 | 30 |
-| 0.5 m | 5/6 | 1.25 | 25 |
-| 1 m | 2/3 | 1.0 | 20 |
-| 1.5 m | 1/2 | 0.75 | 15 |
-| 2 m | 1/3 | 0.5 | 10 |
-| 3 m 及以上 | 0 | 0 | 0 |
+| 区内，0 m | 1 | 3.00× | 4.50 |
+| 0.5 m | 5/6 | 2.67× | 4.00 |
+| 1 m | 2/3 | 2.33× | 3.50 |
+| 1.5 m | 1/2 | 2.00× | 3.00 |
+| 2 m | 1/3 | 1.67× | 2.50 |
+| 3 m 及以上 | 0 | 1.00×（无放大） | 1.50（原权重） |
 
-多个敌人累加。同一个敌人可以同时对多个区域产生威胁，但路线只承担实际经过区域的代价。
+当路线不经过该洞（采样点在洞外）时，哪怕敌人就在洞内，该敌人的权重倍率也保持 `1.00×`。
 
-### 5.5 进入、暴露与卡口三项代价
+### 5.5 如何并入路径风险积分
 
-对某个区域 z：
-
-```text
-Hz = Nz_enter × Cz_enter
-   + Lz × Cz_length
-   + Nz_visit × Tz × Cz_enemy
-H = Σ Hz
-```
-
-| 符号 | 字段或参数 | 含义 | 当前值 |
-|---|---|---|---:|
-| Nz_enter | entries | 从外部进入区域的次数 | 根据路径计算 |
-| Nz_visit | visits | 连续经过区域的次数，包含起点已在区内的首次经过 | 根据路径计算 |
-| Lz | length_m | 路线在该区域内部的总长度，米 | 根据路径计算 |
-| Tz | threat | 区域聚合敌方威胁 | 根据敌人快照计算 |
-| Cz_enter | entry_cost 参数 | 每次进入的基础代价 | 10 |
-| Cz_length | exposure_cost_per_m | 区内每米代价 | 4 |
-| Cz_enemy | enemy_threat_weight | 每次连续经过的敌方威胁系数 | 20 |
-
-例如，从外部穿越一次，区内长 1.2 m、区域威胁 1.5：
+在计算某条候选路线时，评分器先按 `0.1 m` 语义栅格边界切分每一条直线段，再对每个子段按 `sampling.interval_m`（`0.2 m`）做梯形积分：
 
 ```text
-进入代价 = 1 × 10 = 10
-暴露代价 = 1.2 × 4 = 4.8
-敌方代价 = 1 × 1.5 × 20 = 30
-区域代价 = 44.8
+若采样点位于洞外：
+  局部风险(采样点) = Σ [ enemy_weights[车号] × 路径距离衰减 ]
+
+若采样点位于洞口 z 内：
+  局部风险(采样点) = Σ [ enemy_weights[车号] × 洞内权重倍率(z, 敌人) × 路径距离衰减 ]
 ```
 
-没有敌人时同样穿越的代价是 `10 + 4.8 = 14.8`，表示通道自身存在的基础风险。敌人距洞 1 m 且无遮挡时，T=1.0，区域代价为 `10 + 4.8 + 20 = 34.8`。同一位置完全遮挡时，T=0.2，区域代价为 `10 + 4.8 + 4 = 18.8`。
+由此可以看到：
+1. **空洞 0 加分**：若某洞 `3 m` 内没有存活敌人（或完全没敌人），洞内局部风险为 `0`，该洞与普通平坦路面完全等价，只按实际路程计分。
+2. **仅对经过的洞生效**：敌人蹲在 A 洞口（`≤ 3 m`），若路线绕行 B 洞（无敌人），B 洞内所有敌人倍率为 `1.0×`，不会把 A 洞的惩罚误加到 B 洞上。
+3. **仅受敌人影响**：不包含队友支援与抵扣。
+4. **累计与峰值同步生效**：在有敌人守洞的洞内行走，不仅 `exposure`（累计风险）按洞内放大倍率积分上升，`peak`（峰值风险）也会同步反映最危险采样点的放大风险。
 
-### 5.6 穿越判定和计数边界
+### 5.6 穿越判定与边界行为
 
-洞口判定对每条实际线段按 0.1 m 栅格边界切分，并累计其中属于危险区的长度，不使用普通风险的 0.2 m 采样间距。
+洞口判定对每条实际线段按 0.1 m 栅格边界切分：即便穿洞长度小于普通采样步长 `0.2 m`，也会先切成洞外段和洞内段再分别采样，确保不会漏掉短穿洞的洞内倍率放大。
 
 | 路径行为 | 结果 |
 |---|---|
-| 路线没有经过该区域 | 该区域总加分为零，即使附近有敌人 |
-| 在同一区域内跨越多个拓扑节点 | 保持同一次连续经过，不重复收取进入和敌方代价 |
-| 离开后再进入 | 增加进入次数和连续经过次数，重新计费 |
-| 起点已经在区域内 | 首次免进入分；剩余长度与首次敌方代价仍计入 |
-| 零长度路径 | 不算区域穿越，洞口代价为零 |
-| 只触碰边界、没有进入半开栅格内部 | 不计穿越 |
-| 队友很多 | 普通路径风险可以降低，洞口代价保持按敌方威胁计算 |
-
-同一个敌人可能同时贡献普通路径风险和洞口威胁，这是有意的两层加分：前者描述沿途暴露，后者额外描述危险通道被卡住的程度。
+| 路线经过空洞（3 m 内无敌人） | 洞内无敌人放大，额外加分为 `0` |
+| 敌人距洞 ≥ 3 m | 不满足洞倍数条件，洞内与洞外同为 `1.0×` |
+| 路线未经过某洞，但从洞旁经过 | 采样点在洞外，使用 `1.0×` 原权重，不触发该洞倍数 |
+| 路线穿过有敌人守洞的洞（哪怕 < 0.2 m） | 线段按 0.1 m 栅格边界切分，洞内子段触发 `multiplier` 放大 |
+| 零长度路径且起点在洞内 | `distance = 0`、`exposure = 0`，`peak` 按起点所在洞的倍率计算 |
 
 ## 6. 完整计算示例
 
-假设一条路线的计算结果如下。这些数值用于说明公式，不是某场实测数据。
+假设一段 `1.7 m` 垂直穿过红洞（洞内 `1.2 m`、洞外 `0.5 m`）的路线，某敌方 3 号（基础权重 `1.5`）刚好站在洞内（`distance_m = 0`，洞内倍率 `3.0×`，有效权重 `4.5`）：
 
-| 指标 | 数值 |
-|---|---:|
-| 路线长度 L | 40 m |
-| 累计净风险 I | 3 |
-| 峰值净风险 Pmax | 1.2 |
-| 洞口进入次数 | 1 |
-| 洞内长度 | 1.2 m |
-| 该洞区域威胁 | 1.5 |
+- **洞外 `0.5 m` 段**：按原权重 `1.5` × 路径距离衰减计算局部风险；
+- **洞内 `1.2 m` 段**：有效权重放大至 `4.5` × 路径距离衰减，洞内采样点局部风险最高达到 `4.5`（从而 `peak = 4.5`，`peak_cost = 4.5 × 4.0 = 18.0`）；
+- **无敌人时（空洞）**：洞内洞外局部风险全为 `0`，`risk_cost = 0`、`peak_cost = 0`，总分严格等于 `distance_cost = 1.7 × 1.0 = 1.7`。
 
-```text
-distance_cost = 40 × 1 = 40
-risk_cost = 3 × 8 = 24
-peak_cost = 1.2 × 2 = 2.4
-semantic_cost = 1 × 10 + 1.2 × 4 + 1 × 1.5 × 20 = 44.8
-score = 40 + 24 + 2.4 + 44.8 = 111.2
-```
+再看两个假设候选对比（B 洞为空洞或敌人更远，A 洞被敌人贴守）：
 
-再看两个假设候选：
+| 路线 | 路线长度 (`distance`) | 累计风险 (`exposure`) | 峰值风险 (`peak`) | 总分 (`score`) |
+|---|---:|---:|---:|---:|
+| A：较短但经过被守洞 | 30 | 6.5 | 4.5 | `30 + 52 + 18 = 100.0` |
+| B：绕走空洞（多走 10 m） | 40 | 0 | 0 | `40 + 0 + 0 = 40.0` |
 
-| 路线 | 长度 L | 累计净风险 I | 峰值 Pmax | 洞口代价 H | 总分 |
-|---|---:|---:|---:|---:|---:|
-| A：较短但受威胁 | 30 | 5 | 1.5 | 44.8 | 117.8 |
-| B：较长但更安全 | 40 | 2 | 0.8 | 14.8 | 72.4 |
-
-B 多走 10 m，但降低的风险代价更多，因此会被优先选择。
+B 多走 10 m，但避开了被敌人守住的洞口，因此会被优先选择；如果 A 洞也没有敌人守着，A 的总分仅为 `30.0`，则优先走更近的 A 洞。
 
 ## 7. YAML 参数与校验
 
@@ -367,15 +328,14 @@ B 多走 10 m，但降低的风险代价更多，因此会被优先选择。
 | route_search.max_paths | null | null 或正整数；正整数会限制候选收集 |
 | route_search.merge_edges | false | 当前仅支持 false，保留逐边几何 |
 | sampling.interval_m | 0.2 | 有限正数；控制普通风险积分采样 |
-| sampling.influence_radius_m | 5.0 | 有限正数；普通敌我影响半径 |
-| sampling.distance_falloff | linear | 当前仅支持 linear |
-| sampling.require_line_of_sight | true | 布尔值；普通风险的视线检查 |
+| sampling.influence_radius_m | 5.0 | 有限正数；敌方影响半径 |
+| sampling.distance_falloff | piecewise_linear | 支持 `piecewise_linear` 与 `linear` |
+| sampling.breakpoint_m | 3.0 | 仅 `piecewise_linear` 必填；`(0, influence_radius_m)` 内有限数 |
+| sampling.breakpoint_factor | 0.8 | 仅 `piecewise_linear` 必填；`[0, 1]` 内有限数 |
 | enemy_weights | 1:0.3、3:1.5、4:1.5、7:1.0 | 必须包含字符串车号 1、3、4、7，权重有限且非负 |
-| teammate_weights | 1:0.2、3:1.5、4:1.5、7:1.0 | 同上，被测哨兵自身不参与 |
 | scoring.distance_weight | 1.0 | 有限且严格大于零 |
 | scoring.enemy_exposure_weight | 8.0 | 有限非负数 |
-| scoring.teammate_discount | 0.5 | 有限非负数，作用于局部净风险；不限制必须小于等于 1 |
-| scoring.peak_risk_weight | 2.0 | 有限非负数 |
+| scoring.peak_risk_weight | 4.0 | 有限非负数 |
 | display.top_routes | 10 | 正整数；背景绘图数量，不限制评分和列表 |
 
 ### 7.2 洞口配置
@@ -383,12 +343,8 @@ B 多走 10 m，但降低的风险代价更多，因此会被优先选择。
 | 参数 | 当前值 | 约束与意义 |
 |---|---|---|
 | semantic_hazards.enabled | true | 布尔值 |
-| semantic_hazards.influence_radius_m | 3.0 | 有限正数；独立于普通路径 5 m 半径 |
-| semantic_hazards.require_line_of_sight | true | 布尔值；独立控制洞口视线检查 |
-| semantic_hazards.occluded_multiplier | 0.2 | 0～1 的有限数，完全遮挡时保留的距离影响比例 |
-| semantic_hazards.regions.区域名.entry_cost | 10.0 | 每次进入代价，有限非负数 |
-| semantic_hazards.regions.区域名.exposure_cost_per_m | 4.0 | 区内每米代价，有限非负数 |
-| semantic_hazards.regions.区域名.enemy_threat_weight | 20.0 | 每次连续经过的威胁系数，有限非负数 |
+| semantic_hazards.influence_radius_m | 3.0 | 有限正数；敌人距洞 ≤ 此半径才触发洞倍数 |
+| semantic_hazards.regions.区域名.enemy_multiplier | 3.0 | 有限数且 ≥ 1.0；洞内敌人权重上限倍率（`1.0` 表示不放大） |
 
 必须完整配置四个正式区域名称。名称拼错或字段不完整时会报错，避免静默漏算。
 
@@ -399,7 +355,7 @@ semantic_hazards:
   enabled: false
 ```
 
-旧的自定义 YAML 缺少整个 `semantic_hazards` 段时，加载器会保持原有行为，洞口机制关闭。工程当前 YAML 已显式启用。
+旧的自定义 YAML 缺少整个 `semantic_hazards` 段时，加载器会保持原有行为，洞口机制关闭。工程当前 YAML 已显式启用。旧 YAML 中的 `require_line_of_sight` 和 `occluded_multiplier` 字段会在加载时移除，不再影响评分，也不会保存到新规划的参数快照。
 
 ### 7.3 参数文件位置与生效时间
 
@@ -407,43 +363,44 @@ semantic_hazards:
 2. 未指定时，优先使用工程根目录的 `config/return_home_scoring.yaml`。
 3. 工程配置不存在时，使用安装包 share 目录的副本。
 
-配置在显式“计算路线”时读取。没有旧规划而直接开始时，也会先读取并规划；已有规划的继续执行会沿用旧参数快照。
+配置在开启实时计算及后续 20 Hz 重算时按文件内容变化热加载。未开启实时计算且无已规划结果时不能直接开始运行。
 
-修改 YAML 后暂停并重新计算即可。修改 Python、语义数据或通行图后需要重启服务；语义图与拓扑几何在进程内缓存。
+修改 YAML 后若处于开启状态，会在下一次重算（编辑或运行步）自动生效。修改 Python、语义数据或通行图后需要重启服务；语义图与拓扑几何在进程内缓存。
 
 ## 8. 规划快照与执行生命周期
 
 | 操作或事件 | 对评分结果的影响 |
 |---|---|
-| 点击计算路线 | 冻结机器人状态、读取 YAML、重新枚举和评分 |
-| 成功重新规划 | revision 递增，selected_id 和 preview_id 默认指向新的最低分路线 |
+| 点击开启实时计算 | 开启开关、冻结当前快照、读取 YAML 并立即计算全部候选 |
+| 点击关闭实时计算 | 关闭开关、停止实时计算、清空路径与候选列表并停止哨兵运动 |
+| 成功重新规划 | revision 递增，selected_id 指向新最低分；preview_id 默认跟随最低分（若主动预览了其他路径则尽量按节点序列保留） |
 | 配置非法或规划失败 | 抛出错误，不覆盖之前成功的结果 |
-| 点击候选 | 改变 preview_id，显示该候选，不改变 selected_id |
-| 点击执行最安全路线 | 执行 selected_id 的几何路线 |
-| 暂停后继续 | 保留路线进度和规划时评分，继续原路线 |
-| 编辑任意机器人属性 | 回家测试需先暂停；成功编辑会清除旧规划 |
-| 执行中敌人阵亡 | 本次规划的威胁快照不自动重算 |
+| 点击候选 | 改变 preview_id，显示该候选，不改变执行路线 |
+| 点击执行最安全路线 | 执行 selected_id 的几何路线，并在开启实时计算时每 20 Hz 步动态重算更新 |
+| 暂停后继续 | 保留累计轨迹 trace、用时与实走距离，继续执行（开启状态则继续实时重算） |
+| 编辑任意机器人属性 | 开启实时计算时立即自动重算更新路线（若哨兵血量设为 0 则清除当前路径）；关闭状态会清除旧规划 |
+| 执行中敌人阵亡 | 开启实时计算时在当步 20 Hz 重算中立即反映敌方阵亡并重新选路 |
 | 哨兵到家 | 标记 arrived 并暂停 |
 | 哨兵阵亡 | 标记 dead 并停止测试 |
 | 比赛结束 | 停止执行，记录结束状态 |
-| 重置 | 清除本次规划，保留所选队伍策略，恢复场景出生状态 |
+| 重置 | 关闭实时计算并清除本次规划，保留所选队伍策略，恢复场景出生状态 |
 
 评分器没有随机采样或随机扣分。同一几何、机器人快照、配置和实现版本下，排序可复验。随机种子记录在结果中用于仿真实验复现，但不直接作为评分公式输入。
 
 ## 9. 页面信息如何解读
 
-回家测试时左侧比赛日志替换为候选列表。列表按 score 升序，点击后显示四项代价和逐洞明细。洞口明细包括进入/连续经过次数、区内距离、三项加分，以及各敌人的边界距离、权重、遮挡状态和贡献。
+回家测试时左侧比赛日志替换为候选列表。列表按 score 升序，点击后显示三项代价（`distance_cost + risk_cost + peak_cost`）和经过洞口的敌人放大明细。明细包括各洞口内距离、上限倍率、各敌人的边界距离、距离影响、实际洞内权重倍率与放大后权重。
 
 | 地图元素 | 含义 |
 |---|---|
 | 绿线 | 当前最低分路线 |
-| 蓝线 | 点击预览的其他候选 |
+| 红线 | 点击预览的其他候选 |
 | 灰线 | 排名靠前的背景候选，由 top_routes 控制 |
 | 橙线 | 实际执行轨迹 |
 | 洞口着色 | 当前可通行区域中的四个危险区，预览路线经过的区域加深 |
-| 洞口标签数值 | 该区域的聚合威胁 Tz，不是该路线最终洞口代价 |
+| 洞口标签数值 | 该区域的聚合威胁 `threat`，不是该路线最终洞口代价 |
 
-普通路径的 enemies/allies 与洞口敌人列表统计口径不同：前者围绕路径采样，后者围绕区域。例如，一个隔墙靠近洞口的敌人可以在普通风险中贡献零，但在洞口中保留 20% 潜在影响。
+普通路径的 `enemies` 与洞口敌人列表统计口径不同：前者围绕路径采样，半径当前为 5 m；后者围绕区域边界，半径当前为 3 m。同一敌人可以只在其中一类统计中出现；两类评分都不检查墙体。
 
 ## 10. 输出字段与调用
 
@@ -472,18 +429,14 @@ semantic_hazards:
 |---|---|
 | id / rank | 本次候选编号、评分排名 |
 | nodes / points | 节点序列、实际折线坐标 |
-| distance / distance_cost | 长度 L、加权距离代价 |
-| enemy_exposure / support | 原始敌方暴露积分、原始队友支援积分 |
-| exposure / risk_cost | 净风险积分 I、加权累计风险代价 |
-| peak / peak_cost | 峰值净风险、加权峰值代价 |
-| enemies / allies | 普通采样影响范围中的去重机器人 ID |
-| semantic_cost | 洞口总加分 H |
-| semantic_regions | 实际经过区域的逐区明细 |
-| score | 四类代价之和 |
+| distance / distance_cost | 路线长度、加权距离代价 (`distance × distance_weight`) |
+| exposure / risk_cost | 累计风险积分、加权累计风险代价 (`exposure × enemy_exposure_weight`) |
+| peak / peak_cost | 峰值风险、加权峰值代价 (`peak × peak_risk_weight`) |
+| enemies | 普通采样影响范围中的去重敌方机器人 ID |
+| semantic_regions | 实际经过洞口区域的明细（不产生单独加分） |
+| score | 三类代价之和（`distance_cost + risk_cost + peak_cost`） |
 
-`semantic_regions[]` 包含 `name`、`length_m`、`entries`、`visits`、`start_inside`、`threat`、`entry_cost`、`exposure_cost`、`enemy_cost`、`cost`。
-
-注意：区域结果中的 `entry_cost` 是“进入次数×参数”的已计算代价，不是 YAML 中的单次进入参数。类似地，结果中的 `enemy_cost` 已乘过连续经过次数和区域威胁。
+`semantic_regions[]` 包含 `name`、`length_m`、`entries`、`visits`、`start_inside`、`threat`、`enemy_multiplier`、`amplified_enemies`。
 
 ### 10.3 逐敌洞口威胁
 
@@ -491,13 +444,13 @@ semantic_hazards:
 
 | 字段 | 含义 |
 |---|---|
-| robot_id / weight | 敌车 ID、所用 enemy_weights 权重 |
+| robot_id / weight | 敌车 ID、所用 `enemy_weights` 基础权重 |
 | distance_m | 到区域可通行部分边界的最近距离 |
-| distance_factor | 最近距离对应的 q |
-| visible_distance_m | 检查点中最近的可见距离，没有可见点或未检查时为 null |
-| visibility | visible、occluded 或 unchecked；范围外敌人不加入聚合列表 |
-| influence | 遮挡处理后的有效影响 u |
-| contribution | weight × influence |
+| distance_factor | 最近距离对应的衰减因子 `max(0, 1 - distance_m / influence_radius_m)` |
+| influence | 有效距离影响，数值与 `distance_factor` 相同 |
+| multiplier | 洞内实际权重倍率 `1 + (enemy_multiplier - 1) × distance_factor` |
+| effective_weight | 洞内放大后有效权重 `weight × multiplier` |
+| contribution | `weight × influence` |
 
 ### 10.4 HTTP 与 ROS 入口
 
@@ -507,44 +460,39 @@ semantic_hazards:
 | GET /state 的 return_home | 当前规划和执行结果；未规划为 null |
 | GET /return_home | 完整规划结果，含全部候选折线 |
 | POST /action：strategy | 选择单方 return_home |
-| POST /action：home_plan | 暂停时重新规划 |
+| POST /action：home_enable / home_disable | 开启或关闭实时计算（关闭时清除路径） |
 | POST /action：home_preview，附 id | 预览候选 |
 | POST /action：play / pause / step / reset | 执行、暂停、单步、重置 |
 | ROS /rm_sim/control 的单方 strategy | 选择 return_home |
-| ROS /rm_sim/match_cmd 的 action | home_plan、play、pause、step、reset |
+| ROS /rm_sim/match_cmd 的 action | home_enable、home_disable、play、pause、step、reset |
 
 HTTP `/state` 为减小体积，只给前 top_routes 条及 selected_id、preview_id 对应候选保留 points。完整导出及 `/return_home` 包含所有 points。当前没有专用的 ROS 评分结果消息；ROS 比赛分组输出继续提供机器人状态和队伍策略。
 
 ## 11. 调参方法
 
-先固定场景与其他参数，一次修改一项，再比较同一条路线的代价分解和最终选择。修改后暂停并重新计算，检查 `parameters` 和 revision 确认新参数已生效。
+先固定场景与其他参数，一次修改一项，再比较同一条路线的代价分解和最终选择。开启实时计算后修改 YAML，在拖动任意车辆或推进单步/运行后会立即按新参数重算，可核对 `parameters` 和 revision。
 
 | 观察到的行为 | 优先检查或调整 |
 |---|---|
-| 总是选很短但暴露严重的路线 | 提高 enemy_exposure_weight；检查遮挡与敌人是否在 5 m 普通半径内 |
+| 总是选很短但暴露严重的路线 | 提高 enemy_exposure_weight；检查敌人是否在 5 m 普通半径内 |
 | 为了一点风险绕行很远 | 提高 distance_weight，或降低累计风险/洞口系数 |
 | 短距离高风险路段惩罚不足 | 提高 peak_risk_weight |
-| 队友聚集后路线变得过于乐观 | 降低 teammate_discount 或对应 teammate_weights |
-| 敌人守洞但路线仍通过 | 查看该洞 threats 与 visibility；提高对应 enemy_threat_weight，必要时扩大洞口半径 |
-| 敌人距洞 3～5 m 只有普通风险、没有洞口威胁 | 当前两个半径就是 5 m 与 3 m；如有需要调整 semantic_hazards.influence_radius_m |
-| 没有敌人时仍强烈绕开洞 | 降低 entry_cost 或 exposure_cost_per_m |
-| 对隔墙敌人惩罚过重 | 降低 occluded_multiplier；设为 0 时完全遮挡不贡献洞口敌方代价 |
-| 修改角色权重后普通路线和洞口都变化 | enemy_weights 被两层共用；只想加强洞口时改区域 enemy_threat_weight |
-| 地图显示很少但左侧候选很多 | top_routes 只控制背景绘图，不影响搜索 |
+| 敌人守洞但路线仍通过 | 查看该洞 threats 与 distance_m；提高对应 `enemy_multiplier`，必要时扩大洞口半径 |
+| 敌人距洞 3～5 m 没有触发洞倍数 | 当前洞口半径为 `3 m`；如有需要调整 `semantic_hazards.influence_radius_m` |
+| 空洞附近无敌人时总分变化 | 确认是否处于普通 `5 m` 半径内有敌人；空洞本身额外加分为 `0` |
+| 修改角色权重后洞内和洞外都变化 | `enemy_weights` 是基础权重；只想加强洞口守卫影响时改区域 `enemy_multiplier` |
+| 地图显示很少但左侧候选很多 | `top_routes` 只控制背景绘图，不影响搜索 |
 
-当前 distance_weight=1 时，可以用“等价多走多少米”理解代价尺度：
+当前 `distance_weight = 1` 时，可以用“等价多走多少米”理解代价尺度：
 
 | 变化 | 新增分数 | 相当于增加的距离代价 |
 |---|---:|---:|
-| 累计净风险 I 增加 1 | 8 | 8 m |
-| 峰值净风险增加 1 | 2 | 2 m |
-| 多进入一次洞，其他项不变 | 10 | 10 m |
-| 洞内多走 1 m | 4 | 4 m，此外总路线长度本身还增加 1 m |
-| 一次经过的洞口威胁增加 1 | 20 | 20 m |
+| 累计风险 (`exposure`) 增加 1 | 8 | 8 m |
+| 峰值风险 (`peak`) 增加 1 | 4 | 4 m |
 
 这些换算说明权重的相对大小，不代表允许用固定距离交换真实生存概率。
 
-建议维护固定摆局集合：空场、单敌由远到近、不同车号同位置、多敌封口、队友支援、完全遮挡、起点在洞内、重复进入、红蓝互换。每次调参保存完整结果，比较最低分路线、四项代价、实际执行距离和净损血。
+建议维护固定摆局集合：空场、单敌由远到近、不同车号同位置、多敌封口、隔墙同距对照、起点在洞内、重复进入、红蓝互换。每次调参保存完整结果，比较最低分路线、三项代价、实际执行距离和净损血。
 
 ## 12. 边界情况与当前限制
 
@@ -554,8 +502,8 @@ HTTP `/state` 为减小体积，只给前 top_routes 条及 selected_id、previe
 | 敌人没有弹量、关闭自动射击或背对哨兵 | 当前仍按位置、存活和角色参与评分 |
 | 基地血量、前哨血量、控制度、剩余时间变化 | 不直接作为评分公式输入 |
 | 机器人移动速度、预计到达时间 | 不进入评分；暴露积分按路程，不按时间 |
-| 敌人未来移动或云台转动 | 不预测；执行期间不自动重新规划 |
-| 车体相互阻挡或队友挡弹 | 当前不建模，队友支援是风险折扣假设 |
+| 敌人未来移动或云台转动 | 不预测；开启实时计算时可在运行步重算当前快照 |
+| 车体相互阻挡或队友掩护 | 当前均不建模，队友不参与路线评分 |
 | 已在己方补给区 | 使用当前位置单点候选并标记 arrived；长度、累计风险、洞口代价为零，普通峰值仍取起点风险，所以总分不保证为零 |
 | 被测哨兵已阵亡 | 拒绝开始新的回家规划 |
 | 分数最低仍然很危险 | 当前没有“所有路线都太危险则等待”的阈值或拒绝执行策略 |
@@ -569,13 +517,13 @@ HTTP `/state` 为减小体积，只给前 top_routes 条及 selected_id、previe
 |---|---|
 | [config/return_home_scoring.yaml](../config/return_home_scoring.yaml) | 当前全部可调参数 |
 | [return_home.py](../src/rmcs_sim/rmcs_sim/return_home.py) | 参数加载、起点接入、候选枚举、普通风险积分、总分排序、执行记录 |
-| [semantic_hazards.py](../src/rmcs_sim/rmcs_sim/semantic_hazards.py) | 洞口几何、距离和遮挡、敌方威胁、精确穿越计数及代价 |
+| [semantic_hazards.py](../src/rmcs_sim/rmcs_sim/semantic_hazards.py) | 洞口几何与距离、敌方威胁、精确穿越计数及代价 |
 | [return_home_graph.json](../src/rmcs_sim/rmcs_sim/return_home_graph.json) | 独立标定的拓扑节点与连接 |
 | [semantic_hazards.json](../src/rmcs_sim/rmcs_sim/semantic_hazards.json) | 打包的四区语义栅格与坐标元数据 |
 | [field.py](../src/rmcs_sim/rmcs_sim/field.py) | 通行、射线、区域判断 |
 | [import_semantic_hazards.py](../scripts/import_semantic_hazards.py) | 从源 Lua 提取语义栅格，不执行 Lua |
 | [test_return_home.py](../src/rmcs_sim/tests/test_return_home.py) | 搜索、可通行性、单方控制、执行和配置更新验证 |
-| [test_semantic_hazards.py](../src/rmcs_sim/tests/test_semantic_hazards.py) | 区域距离、敌人远近、遮挡、角色累加、穿越计数及选路变化验证 |
+| [test_semantic_hazards.py](../src/rmcs_sim/tests/test_semantic_hazards.py) | 区域距离、敌人远近、隔墙不影响评分、角色累加、穿越计数及选路变化验证 |
 
 在容器的工程根目录运行下面的独立内核示例。它不连接正在运行的 ROS 比赛，也不会改动现有比赛状态：
 
@@ -591,7 +539,7 @@ for robot_id in sim.robots:
 sim.plan_home()
 best = sim.home.data["candidates"][0]
 parts = {key: best[key] for key in (
-    "distance_cost", "risk_cost", "peak_cost", "semantic_cost"
+    "distance_cost", "risk_cost", "peak_cost"
 )}
 print("candidates:", sim.home.data["total"])
 print("nodes:", best["nodes"])
