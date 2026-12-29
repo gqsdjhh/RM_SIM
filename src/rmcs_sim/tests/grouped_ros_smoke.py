@@ -70,7 +70,42 @@ def run():
         until(lambda: frames[-1].episode > episode)
         assert frames[-1].remaining_s == 420.0
         assert frames[-1].red.robots[3].hp == 400
-        print("PASS grouped state, both-team controls, partial batch, invalid batch, timeout, death, reset")
+        publisher.publish(ControlInput(red=TeamControl(strategy="intent", sentry_intent="attack-base")))
+        until(lambda: frames[-1].red.strategy == "intent" and frames[-1].red.sentry_intent == "attack-base")
+        assert arena.sim.robots["R7"]["mode"] == "intent"
+        assert arena.sim.robots["B7"]["mode"] == "ros"
+        assert all(arena.sim.robots["R"+n]["mode"] == "ai" for n in ("1", "3", "4"))
+        previous = dict(arena.sim.strategies)
+        try:
+            arena.apply_control(ControlInput(blue=TeamControl(strategy="intent")))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Two intent teams accepted")
+        assert arena.sim.strategies == previous
+        publisher.publish(ControlInput(red=TeamControl(strategy="balanced"),
+                                       blue=TeamControl(strategy="intent", sentry_intent="cruise-at-home")))
+        until(lambda: frames[-1].blue.sentry_intent == "cruise-at-home")
+        assert arena.sim.robots["R7"]["mode"] == "ai"
+        assert arena.sim.robots["B7"]["mode"] == "intent"
+        publisher.publish(ControlInput(red=TeamControl(strategy="return_home")))
+        until(lambda: frames[-1].red.strategy == "return_home")
+        assert arena.sim.robots["R7"]["mode"] == "return_home"
+        assert all(r["mode"] == "static" for k,r in arena.sim.robots.items() if k != "R7")
+        before = dict(arena.sim.strategies)
+        try:
+            arena.apply_control(ControlInput(blue=TeamControl(strategy="return_home")))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Two home-test teams accepted")
+        assert before == arena.sim.strategies
+        publisher.publish(ControlInput(red=TeamControl(strategy="balanced"), blue=TeamControl(strategy="return_home")))
+        until(lambda: frames[-1].blue.strategy == "return_home")
+        assert arena.sim.robots["B7"]["mode"] == "return_home"
+        arena.sim.plan_home()
+        assert arena.sim.home.data["robot_id"] == "B7"
+        print("PASS grouped state, controls, intent switching and single-side return-home handoff")
     finally:
         client.destroy_subscription(subscription)
         executor.shutdown()

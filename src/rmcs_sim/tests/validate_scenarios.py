@@ -10,6 +10,8 @@ from rmcs_sim.field import free
 
 def validate():
     for red, blue in itertools.product(STRATEGIES, repeat=2):
+        if red == blue == "intent":
+            continue
         m = Match(strategies={"R": red, "B": blue})
         assert m.scenario == "start" and m.tick == 0
         m.control("play")
