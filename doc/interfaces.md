@@ -11,6 +11,8 @@
 | 比赛信息输出组 | 输出 | /rm_sim/match_info | rmcs_sim_interfaces/msg/MatchInfo | Reliable、Volatile，深度 1，默认 20 Hz |
 | 机器人控制输入组 | 输入 | /rm_sim/control | rmcs_sim_interfaces/msg/ControlInput | Best Effort、Volatile，深度 16，建议每车 20 Hz |
 
+哨兵独立意图作为队伍策略 intent，使用方式见 [哨兵 intent 策略](sentry_intent.md)。回家测试策略 `return_home`、候选路线评分输出和操作见 [回家测试](return_home_scoring.md)。完整计分公式与调参说明见 [评分器详细说明](scorer.md)。
+
 ### 比赛信息输出组
 
 | 层级 | 字段 | 类型 | 单位与含义 |
@@ -18,6 +20,7 @@
 | MatchInfo | episode | uint64 | 对局编号，重置增加 |
 | MatchInfo | remaining_s | float64 | 剩余时间，秒 |
 | MatchInfo | red / blue | TeamInfo | 红方、蓝方信息 |
+| TeamInfo | strategy / sentry_intent | string | 当前队伍策略和活动哨兵意图 |
 | TeamInfo | robots | RobotInfo[4] | 固定按 1、3、4、7 排序 |
 | TeamInfo | control | uint32 | 累计控制度 |
 | TeamInfo | base_hp | uint16 | 基地血量，HP |
@@ -34,6 +37,8 @@
 | 层级 | 字段 | 类型 | 单位与含义 |
 |---|---|---|---|
 | ControlInput | red / blue | TeamControl | 分别控制红蓝两队 |
+| TeamControl | strategy | string | 可选队伍策略，空值保留当前策略 |
+| TeamControl | sentry_intent | string | 可选哨兵意图，空值保留当前意图 |
 | TeamControl | robots | RobotControl[<=4] | 每队 0～4 条控制，可只填写接管的车辆 |
 | RobotControl | id | uint8 | 车号 1、3、4、7，同队不得重复 |
 | RobotControl | vx / vy | float64 | 世界坐标全向速度，米/秒 |
@@ -290,7 +295,8 @@ ros2 topic echo /rm_sim/state --once --no-daemon
 |---|---|---|
 | 输出 | GET / | 网页控制台 HTML |
 | 输出 | GET /meta | grid、cfg、sites、ros、strategies |
-| 输出 | GET /state | 比赛快照 |
+| 输出 | GET /state | 比赛快照，return_home 含候选评分和显示折线 |
+| 输出 | GET /return_home | 回家测试完整结果，含全部候选折线 |
 | 输入 | POST /action | JSON 控制请求 |
 
 ### 6.1 地图与状态数据
@@ -301,10 +307,12 @@ ros2 topic echo /rm_sim/state --once --no-daemon
 | meta.cfg | 当前仿真配置 |
 | meta.sites | 红蓝区域几何，含中心、polygon 等 |
 | meta.ros | 当前控制台是否由 ROS 节点托管 |
+| meta.semantic_hazards | 四个洞口区域几何及像素到仿真的映射说明，见 [语义洞口风险](semantic_hazards.md) |
 | meta.strategies | 策略标识到中文名称的映射 |
 | state.robots | 按 robot_id 索引的完整内部机器人状态 |
 | state.positions | 按 site_id 索引的阵地状态 |
 | state.control / state.damage | R、B 两队控制度和有效伤害 |
+| state.return_home | 回家测试结果，含洞口区域威胁、候选 semantic_cost 和 semantic_regions；未规划为 null |
 | state.strategies | 双方策略标识 |
 | state.decisions | 按车号索引的 AI action、reason、goal、zone |
 | state.goals | 外部目标点标记 |
@@ -320,9 +328,12 @@ ros2 topic echo /rm_sim/state --once --no-daemon
 
 | op | 其他字段 | 用途 |
 |---|---|---|
+| home_plan | 无 | 暂停时重新计算回家路线 |
+| home_preview | id: 候选整数编号 | 预览一条回家候选，不改变执行路线 |
 | edit | id、fields | 编辑一台机器人 |
 | drive | id、vx、vy、yaw | manual 模式的手动运动输入 |
 | goal | id、x、y | 外部目标标记 |
+| sentry_intent | id、intent | 设置该方哨兵意图，要求该方策略为 intent |
 | strategy | team、strategy | 暂停或开局时修改队伍策略 |
 | speed | value | 1、2、4 倍速 |
 | play / pause / step | 无 | 比赛推进控制 |
@@ -336,10 +347,10 @@ edit.fields 只提交需要修改的字段。
 | hp | HP | 0～max_hp 的整数，0 表示阵亡 |
 | allowance | 发 | 0～99999 的整数 |
 | yaw | rad | 云台绝对朝向 |
-| mode | ai / static / manual / ros | 控制来源 |
+| mode | ai / static / manual / ros / intent / return_home | 控制来源 |
 | auto | bool | 自动射击，重装当前不支持发射 |
 
-策略标识包括 balanced（均衡推进）、rush（集中进攻）、guard（稳守反击）。team 使用 R 或 B。结束的比赛需先重置才能编辑机器人或修改策略。
+策略标识包括 balanced（均衡推进）、rush（集中进攻）、guard（稳守反击）、intent（单方哨兵意图）、return_home（单方哨兵回家测试）。team 使用 R 或 B。结束的比赛需先重置才能编辑机器人或修改策略。
 
 编辑会清除该车旧运动指令。正常成功返回 HTTP 200 和 `{"ok": true}`。参数错误通常返回 HTTP 400 和 `{"error":"说明"}`，来源校验失败返回 HTTP 403。
 
@@ -367,6 +378,7 @@ curl -H 'Content-Type: application/json' \
 | ros_robots | string | 空 | 逗号分隔的 ROS 接管车号，其他车默认 AI |
 | red_strategy | string | balanced | 红方内置策略 |
 | blue_strategy | string | guard | 蓝方内置策略 |
+| return_home_config | string | 空 | 回家评分 YAML 路径，空值使用工程配置或包内副本 |
 
 在尚无仿真节点的容器终端中，可按下列方式直接启动。
 
@@ -386,7 +398,7 @@ ros2 launch rmcs_sim arena.launch.py ros_robots:=R7,B7 seed:=42
 5. 开始比赛，通过后续帧的实际位置和速度判断执行结果。
 6. 发生重置时根据 episode 清理控制程序自己的历史状态。
 
-当前没有用于改血量、改弹量、切换模式或切换队伍策略的专用 ROS 消息，这些操作通过网页或 HTTP 接口完成。模型控制程序尚未接入工程。
+改血量、改弹量和切换单车控制模式通过网页或 HTTP 接口完成。队伍策略和哨兵意图可通过 /rm_sim/control 分组字段设置；回家测试可通过 /rm_sim/match_cmd 的 home_plan 和 play 等动作控制。模型控制程序尚未接入工程。
 
 ## 9. 实现位置
 
